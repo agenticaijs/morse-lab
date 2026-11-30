@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;">
+  <title>Morse Lab — справочник кода</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="titlebar">
+    <div class="brand">
+      <span class="brand-mark"><i></i><i></i><i></i></span>
+      <span class="brand-name">Morse Lab</span>
+      <span class="brand-sub">справочник кода и соответствий</span>
+    </div>
+    <div class="tb-actions">
+      <button class="tb-btn icon" id="btnTheme" title="Светлая тема">☀</button>
+    </div>
+  </header>
+
+  <div class="ref-page" style="height:calc(100vh - 42px)">
+    <div class="ref-toolbar">
+      <div class="ref-title">
+        <h1>Справочник</h1>
+        <p>Латиница и кириллица, цифры, пунктуация, процедурные сигналы, Q-коды, сокращения и сценарии радиообмена</p>
+      </div>
+      <div class="ref-search">
+        <input id="refSearch" type="text" placeholder="Поиск: буква, код, QTH, 73…" autocomplete="off" spellcheck="false">
+        <span class="ico">⌕</span>
+      </div>
+    </div>
+    <div class="ref-tabs" id="refTabs"></div>
+    <div class="ref-scroll" id="refContent"></div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/reference.js"></script>
+</body>
+</html>

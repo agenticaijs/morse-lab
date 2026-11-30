@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;">
+  <title>Morse Lab — тренажёр CW</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="titlebar">
+    <div class="brand">
+      <span class="brand-mark"><i></i><i></i><i></i></span>
+      <span class="brand-name">Morse Lab</span>
+      <span class="brand-sub">тренажёр приёма и передачи</span>
+    </div>
+    <div class="tb-actions">
+      <button class="tb-btn icon" id="btnTheme" title="Светлая тема">☀</button>
+      <button class="tb-btn" id="btnReference" title="Открыть справочник в отдельном окне">
+        <span class="tb-ico">▤</span> Справочник
+      </button>
+      <button class="tb-btn icon" id="btnAbout" title="О программе">?</button>
+    </div>
+  </header>
+
+  <div class="shell">
+    <aside class="sidebar">
+      <nav class="nav">
+        <button class="nav-item active" data-view="trainer">
+          <span class="nav-ico">⌁</span>
+          <span class="nav-text"><b>Тренажёр</b><small>приём и передача</small></span>
+        </button>
+        <button class="nav-item" data-view="learn">
+          <span class="nav-ico">◎</span>
+          <span class="nav-text"><b>Обучение с нуля</b><small>по 2–4 новых знака</small></span>
+        </button>
+      </nav>
+
+      <section class="card stats-card" id="statsPanel"></section>
+
+      <div class="side-card course-card">
+        <div class="side-card-title">Программа обучения</div>
+        <div class="course-stat">
+          <span id="learnedCount">0</span>
+          <small>из <span id="learnedTotal">116</span> знаков</small>
+        </div>
+        <div class="progress slim"><div class="progress-fill" id="learnProgressFill"></div></div>
+        <div class="course-sub" id="courseSub">Урок 1 · E / Е и T / Т</div>
+      </div>
+
+      <div class="side-card tip-card">
+        <div class="side-card-title">Тайминг ITU</div>
+        <div class="timing-grid">
+          <span>точка</span><b>1</b>
+          <span>тире</span><b>3</b>
+          <span>пауза в знаке</span><b>1</b>
+          <span>между знаками</span><b>3</b>
+          <span>между словами</span><b>7</b>
+        </div>
+        <div class="tip-note">Единица = 1200 / WPM мс. Скорость 15–20 WPM — уверенный уровень для связи.</div>
+      </div>
+
+      <div class="side-foot">
+        <span>Space — ключ в режимах передачи</span>
+        <span>v1.0</span>
+      </div>
+    </aside>
+
+    <main class="main" id="main">
+      <section class="view active" id="view-trainer">
+        <header class="page-head">
+          <div>
+            <h1>Тренажёр</h1>
+            <p>Четыре режима: приём и передача одиночных знаков, а также радиообмен в реальных сценариях.</p>
+          </div>
+          <div class="head-actions">
+            <button class="btn ghost small" id="btnResetSession">Новая сессия</button>
+          </div>
+        </header>
+
+        <div class="mode-grid" id="modeGrid"></div>
+
+        <div class="practice-layout">
+          <section class="card stage" id="stage"></section>
+          <aside class="right-col">
+            <section class="card settings-card" id="settingsPanel"></section>
+          </aside>
+        </div>
+      </section>
+
+      <section class="view" id="view-learn">
+        <div id="learnRoot"></div>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="modalBackdrop" hidden>
+    <div class="modal card" id="modal" role="dialog" aria-modal="true"></div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="js/data.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/keyer.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/learn.js"></script>
+</body>
+</html>

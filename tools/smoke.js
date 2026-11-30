@@ -1,0 +1,613 @@
+'use strict';
+
+/* Morse Lab — сценарный смоук-тест.
+   Запуск: npx electron tools/smoke.js
+   Проверяет данные, все 4 режима, передачу ключом, курс и справочник,
+   сохраняет скриншоты в test-out. */
+
+const { app, BrowserWindow, ipcMain } = require('electron');
+const path = require('path');
+const fs = require('fs');
+
+const ROOT = path.join(__dirname, '..');
+const APP = path.join(ROOT, 'app');
+const OUT = path.join(ROOT, 'test-out');
+const USER_DATA = path.join(OUT, 'userdata');
+
+fs.mkdirSync(OUT, { recursive: true });
+fs.rmSync(USER_DATA, { recursive: true, force: true });
+app.setPath('userData', USER_DATA);
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+app.disableHardwareAcceleration();
+
+let win = null;
+let ref = null;
+const results = [];
+const pageErrors = [];
+let currentTheme = 'dark';
+
+ipcMain.handle('open-reference', function () {
+  createReference();
+  return true;
+});
+ipcMain.handle('app-info', function () {
+  return { version: 'test', electron: process.versions.electron, platform: process.platform };
+});
+ipcMain.handle('set-theme', function (event, theme) {
+  currentTheme = theme === 'light' ? 'light' : 'dark';
+  BrowserWindow.getAllWindows().forEach(function (w) {
+    if (w.webContents && !w.webContents.isDestroyed()) w.webContents.send('theme', currentTheme);
+  });
+  return true;
+});
+
+function options(extra) {
+  return Object.assign({
+    show: true,
+    backgroundColor: '#080b11',
+    autoHideMenuBar: true,
+    titleBarStyle: 'hidden',
+    titleBarOverlay: { color: '#0a0f17', symbolColor: '#e9eef8', height: 42 },
+    webPreferences: {
+      preload: path.join(ROOT, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: false,
+      backgroundThrottling: false
+    }
+  }, extra || {});
+}
+
+function check(name, ok, extra) {
+  results.push({ name: name, ok: !!ok, extra: extra });
+  console.log((ok ? 'PASS ' : 'FAIL ') + name + (extra === undefined ? '' : ' :: ' + JSON.stringify(extra)));
+}
+
+function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+async function js(code) {
+  return win.webContents.executeJavaScript(code, true);
+}
+
+async function shot(name, w) {
+  const target = w || win;
+  let lastErr = null;
+  for (let i = 0; i < 5; i++) {
+    try {
+      const img = await target.webContents.capturePage();
+      if (img && !img.isEmpty()) {
+        fs.writeFileSync(path.join(OUT, name), img.toPNG());
+        return;
+      }
+    } catch (err) {
+      lastErr = err;
+    }
+    await wait(500);
+  }
+  console.log('SHOT_FAIL', name, lastErr && lastErr.message);
+}
+
+function createMain() {
+  win = new BrowserWindow(options({
+    width: 1440, height: 940, minWidth: 1024, minHeight: 700,
+    title: 'Morse Lab — тест'
+  }));
+  win.webContents.on('console-message', function (event) {
+    if (event.level === 'error' || event.level === 'warning') console.log('[renderer]', event.message);
+  });
+  win.webContents.on('render-process-gone', function (e, d) {
+    pageErrors.push('render-gone: ' + JSON.stringify(d));
+  });
+  win.webContents.on('preload-error', function (e, p, err) {
+    pageErrors.push('preload: ' + (err && err.message));
+  });
+  win.loadFile(path.join(APP, 'index.html'));
+  return win;
+}
+
+function createReference() {
+  if (ref && !ref.isDestroyed()) { ref.focus(); return ref; }
+  ref = new BrowserWindow(options({
+    width: 1220, height: 880, minWidth: 900, minHeight: 600, title: 'Morse Lab — справочник'
+  }));
+  ref.webContents.on('console-message', function (event) {
+    if (event.level === 'error' || event.level === 'warning') console.log('[ref]', event.message);
+  });
+  ref.loadFile(path.join(APP, 'reference.html'));
+  return ref;
+}
+
+async function loadFresh(w) {
+  await new Promise(function (resolve) { w.webContents.once('did-finish-load', resolve); });
+  await wait(900);
+  await w.webContents.executeJavaScript(`localStorage.clear(); true`, true);
+  await new Promise(function (resolve) {
+    w.webContents.once('did-finish-load', resolve);
+    w.webContents.reload();
+  });
+  await wait(1000);
+  await w.webContents.executeJavaScript(`
+    window.__morseErrors = [];
+    window.addEventListener('error', function (e) { window.__morseErrors.push(String(e.message)); });
+    window.addEventListener('unhandledrejection', function (e) { window.__morseErrors.push('promise: ' + String(e.reason)); });
+    true;
+  `, true);
+}
+
+app.whenReady().then(async function () {
+  win = createMain();
+  await loadFresh(win);
+
+  /* -------------------- 1. Данные и стартовый экран -------------------- */
+  const data = await js(`(function () {
+    const D = window.MORSE_DATA;
+    const ids = D.lessons.reduce(function (a, l) { return a.concat(l.newIds); }, []);
+    return {
+      lessons: D.lessons.length,
+      maxNew: Math.max.apply(null, D.lessons.map(function (l) { return l.newEntries.length; })),
+      first: D.lessons[0].newEntries.map(function (e) { return e.latin || e.id; }),
+      totalCourse: ids.length,
+      uniqueCourse: new Set(ids).size,
+      letters: D.letters.length,
+      digits: D.digits.length,
+      punctuation: D.punctuation.length,
+      prosigns: D.prosigns.length,
+      qcodes: D.qcodes.length,
+      abbreviations: D.abbreviations.length,
+      scenarios: D.scenarios.length,
+      qth: D.codeOf(D.entryFor('QTH')),
+      qthParts: D.partsOf(D.entryFor('QTH')),
+      sosParts: D.partsOf(D.entryFor('SOS'))
+    };
+  })()`);
+  check('уроков 40', data.lessons === 40, data.lessons);
+  check('не более 4 новых знаков в уроке', data.maxNew <= 4, data.maxNew);
+  check('старт с E и T', data.first.join(',') === 'E,T', data.first);
+  check('в курсе нет дублей', data.totalCourse === data.uniqueCourse, data);
+  check('9 процедурных сигналов', data.prosigns === 9, data.prosigns);
+  check('QTH передаётся по буквам', data.qthParts.join('|') === '--.-|-|....' && data.qth === '--.--....', { parts: data.qthParts, code: data.qth });
+  check('SOS — слитный сигнал', data.sosParts.length === 1 && data.sosParts[0] === '...---...', data.sosParts);
+
+  const boot = await js(`({
+    title: document.title,
+    modes: document.querySelectorAll('.mode-card').length,
+    pool: document.querySelector('#poolInfo') && document.querySelector('#poolInfo').textContent,
+    h2: document.querySelector('#stage h2').textContent,
+    total: document.querySelector('#learnedTotal').textContent,
+    statsInSidebar: !!document.querySelector('.sidebar #statsPanel'),
+    queueLen: AppCtx.getState().queue ? AppCtx.getState().queue.length : 0,
+    queueUnique: AppCtx.getState().queue ? new Set(AppCtx.getState().queue.map(function (e) { return e.category + ':' + e.id; })).size : 0,
+    goalHidden: !document.querySelector('#goalSel'),
+    errors: window.__morseErrors || []
+  })`);
+  check('4 карточки режимов', boot.modes === 4, boot.modes);
+  check('пул по умолчанию 42 знака', /42/.test(boot.pool), boot.pool);
+  check('режим 1 отрисован', /Приём/.test(boot.h2), boot.h2);
+  check('статистика перенесена в левую панель', boot.statsInSidebar, boot.statsInSidebar);
+  check('очередь сессии без повторов', boot.queueLen === 42 && boot.queueUnique === boot.queueLen, { len: boot.queueLen, unique: boot.queueUnique });
+  check('режимы 1–2: цель ответов скрыта', boot.goalHidden, boot.goalHidden);
+  await shot('01-trainer.png');
+
+  /* -------------------- 2. Режим 1: приём знака -------------------- */
+  const q1 = await js(`(function () {
+    const st = AppCtx.getState();
+    return { id: st.question.entry.id, label: AppCtx.compactLabel(st.question.entry) };
+  })()`);
+  await js(`(function (id) {
+    const el = document.querySelector('#answerInput');
+    el.value = id;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    document.querySelector('#answerForm').requestSubmit();
+    return true;
+  })(${JSON.stringify(q1.id)})`);
+  await wait(350);
+  const a1 = await js(`({
+    cls: document.querySelector('#feedback').className,
+    text: document.querySelector('#feedback').textContent,
+    answered: AppCtx.getState().session.answered,
+    accuracy: AppCtx.getState().session.correct
+  })`);
+  check('приём: верный ответ засчитан', /ok/.test(a1.cls) && a1.accuracy === 1, a1);
+  await shot('02-mode1-answer.png');
+
+  await wait(1500);
+  const a1next = await js(`(function () {
+    const st = AppCtx.getState();
+    return { answered: st.session.answered, input: document.querySelector('#answerInput').value, hasQ: !!st.question };
+  })()`);
+  check('приём: автопереход к новому знаку', a1next.hasQ && a1next.input === '' && a1next.answered === 1, a1next);
+
+  const wrong = await js(`(function () {
+    const st = AppCtx.getState();
+    const right = st.question.entry.id;
+    const el = document.querySelector('#answerInput');
+    el.value = right === 'Z' ? 'Q' : 'Z';
+    document.querySelector('#answerForm').requestSubmit();
+    return { right: right };
+  })()`);
+  await wait(300);
+  const a1wrong = await js(`({
+    cls: document.querySelector('#feedback').className,
+    text: document.querySelector('#feedback').textContent
+  })`);
+  check('приём: неверный ответ показывает эталон', /err/.test(a1wrong.cls) && /Правильный ответ/.test(a1wrong.text), a1wrong.text.slice(0, 120));
+
+  const a1queue = await js(`(function () {
+    const st = AppCtx.getState();
+    return { len: st.queue.length, idx: st.queue.indexOf(st.question.entry) };
+  })()`);
+  check('приём: ошибочный знак возвращён в очередь', a1queue.len === 41 && a1queue.idx >= 1, a1queue);
+
+  /* -------------------- 2b. Завершение очереди -------------------- */
+  await js(`(function () {
+    const s = AppCtx.settings;
+    s.categories = { letters: true, digits: false, punctuation: false, prosigns: false, qcodes: false, abbreviations: false };
+    s.selected.letters = ['E'];
+    AppCtx.saveSettings();
+    AppCtx.setMode(2);
+    AppCtx.setMode(1);
+    return true;
+  })()`);
+  await wait(900);
+  const singleQ = await js(`(function () {
+    const st = AppCtx.getState();
+    return { id: st.question.entry.id, total: st.queueTotal, len: st.queue.length };
+  })()`);
+  check('очередь: сессия из одного знака', singleQ.total === 1 && singleQ.len === 1, singleQ);
+  await js(`(function () {
+    const el = document.querySelector('#answerInput');
+    el.value = 'E';
+    document.querySelector('#answerForm').requestSubmit();
+    return true;
+  })()`);
+  await wait(1500);
+  const done1 = await js(`({
+    done: !!document.querySelector('.session-done'),
+    title: document.querySelector('.done-title') && document.querySelector('.done-title').textContent,
+    restart: !!document.querySelector('#restartSession'),
+    queue: AppCtx.getState().queue.length,
+    doneFlag: AppCtx.getState().sessionDone
+  })`);
+  check('очередь: сессия завершается после всех верных', done1.done && done1.doneFlag && done1.queue === 0, done1);
+  check('очередь: итоговый экран с новой сессией', /Принято/.test(done1.title) && done1.restart, done1);
+  await shot('02b-session-done.png');
+  await js(`document.querySelector('#restartSession').click(); true`);
+  await wait(700);
+  const restarted = await js(`(function () {
+    const st = AppCtx.getState();
+    return { done: st.sessionDone, total: st.queueTotal, len: st.queue.length, hasQ: !!st.question };
+  })()`);
+  check('очередь: «Новая сессия» перезапускает', !restarted.done && restarted.total === 1 && restarted.len === 1 && restarted.hasQ, restarted);
+
+  /* -------------------- 3. Режим 2: передача ключом -------------------- */
+  await js(`(function () {
+    const s = AppCtx.settings;
+    s.selected.letters = [];
+    s.categories = { letters: true, digits: true, punctuation: false, prosigns: false, qcodes: false, abbreviations: false };
+    AppCtx.saveSettings();
+    window.__origPlayEntry = AppCtx.audio.playEntry;
+    window.__autoPlayCalls = 0;
+    AppCtx.audio.playEntry = function () {
+      window.__autoPlayCalls++;
+      return window.__origPlayEntry.apply(this, arguments);
+    };
+    AppCtx.setMode(3);
+    AppCtx.setMode(2);
+    return true;
+  })()`);
+  await wait(800);
+  const noAuto = await js(`({
+    calls: window.__autoPlayCalls,
+    autoRow: !!document.querySelector('#autoPlay'),
+    goalRow: !!document.querySelector('#goalSel'),
+    stage: document.querySelector('#stage h2').textContent
+  })`);
+  check('передача: звук знака не проигрывается автоматически', noAuto.calls === 0, noAuto);
+  check('передача: настройка автозвука скрыта', !noAuto.autoRow && !noAuto.goalRow, noAuto);
+  const target2 = await js(`(function () {
+    const st = AppCtx.getState();
+    const e = st.question.entry;
+    return { id: e.id, code: AppCtx.D.codeOf(e) };
+  })()`);
+  await js(`(async function (code) {
+    const sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    const key = function (type) {
+      document.dispatchEvent(new KeyboardEvent(type, { code: 'Space', key: ' ', bubbles: true, cancelable: true }));
+    };
+    const unit = 90;
+    for (let i = 0; i < code.length; i++) {
+      if (i) await sleep(unit);
+      key('keydown');
+      await sleep(code[i] === '-' ? unit * 3 : unit);
+      key('keyup');
+    }
+    return true;
+  })(${JSON.stringify(target2.code)})`);
+  await wait(2900);
+  const t2 = await js(`({
+    cls: document.querySelector('#feedback').className,
+    text: document.querySelector('#feedback').textContent,
+    meta: document.querySelector('#liveMeta').textContent,
+    targetId: AppCtx.getState().question.entry.id,
+    evaluated: AppCtx.getState().evaluated
+  })`);
+  check('передача: знак распознан верно', /ok/.test(t2.cls) && /Верно передано/.test(t2.text), t2.text.slice(0, 140));
+  check('передача: показан ритм', /ритм/.test(t2.text), t2.text);
+  await js(`AppCtx.audio.playEntry = window.__origPlayEntry; true`);
+  await shot('03-mode2-answer.png');
+
+  /* -------------------- 4. Режим 3: приём фразы -------------------- */
+  await js(`AppCtx.setMode(3); true`);
+  await wait(900);
+  await js(`document.querySelector('#revealBtn').click(); true`);
+  await wait(250);
+  const phrase3 = await js(`document.querySelector('.phrase-answer-reveal .val').textContent`);
+  await js(`(function (text) {
+    const el = document.querySelector('#phraseInput');
+    el.value = text;
+    document.querySelector('#checkPhrase').click();
+    return true;
+  })(${JSON.stringify(phrase3)})`);
+  await wait(400);
+  const r3 = await js(`({
+    cls: document.querySelector('#feedback').className,
+    text: document.querySelector('#feedback').textContent,
+    diffOk: document.querySelectorAll('#diffBox .ok').length,
+    reveal: !!document.querySelector('.phrase-answer-reveal'),
+    counter: document.querySelector('#phraseCounter').textContent,
+    badge: document.querySelector('#poolInfo').textContent
+  })`);
+  check('приём фразы: совпадение', /ok/.test(r3.cls) && r3.diffOk > 0, r3.text);
+  check('приём фразы: эталон показан', r3.reveal, r3);
+  check('режим 3: счётчик сценариев вместо пула', /сценари/.test(r3.badge), r3.badge);
+  await shot('04-mode3-phrase.png');
+
+  await wait(3900);
+  const r3next = await js(`({ counter: document.querySelector('#phraseCounter').textContent, input: document.querySelector('#phraseInput').value })`);
+  check('приём фразы: автопереход', /Фраза 2/.test(r3next.counter) && r3next.input === '', r3next);
+
+  /* -------------------- 5. Режим 4: передача фразы -------------------- */
+  await js(`AppCtx.setMode(4); true`);
+  await wait(900);
+  const phrase4 = await js(`Array.prototype.map.call(document.querySelectorAll('#phraseTarget .tok'), function (t) { return t.textContent; }).join(' ')`);
+  const t4start = Date.now();
+  await js(`(async function (text) {
+    const D = window.MORSE_DATA;
+    const tokens = AppCtx.audio._tokensForText(text);
+    const sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    const key = function (type) {
+      document.dispatchEvent(new KeyboardEvent(type, { code: 'Space', key: ' ', bubbles: true, cancelable: true }));
+    };
+    const unit = 60;
+    for (let ti = 0; ti < tokens.length; ti++) {
+      if (ti) await sleep(unit * 8);
+      const codes = tokens[ti].codes;
+      for (let ci = 0; ci < codes.length; ci++) {
+        if (ci) await sleep(unit * 3.6);
+        const code = codes[ci];
+        for (let i = 0; i < code.length; i++) {
+          if (i) await sleep(unit);
+          key('keydown');
+          await sleep(code[i] === '-' ? unit * 3 : unit);
+          key('keyup');
+        }
+      }
+    }
+    return true;
+  })(${JSON.stringify(phrase4)})`);
+  const keyedMs = Date.now() - t4start;
+  await wait(400);
+  await js(`document.querySelector('#checkKey4').click(); true`);
+  await wait(600);
+  const t4 = await js(`({
+    cls: document.querySelector('#feedback').className,
+    text: document.querySelector('#feedback').textContent,
+    live: document.querySelector('#liveCode').textContent,
+    gaps: document.querySelectorAll('#liveCode .word-gap').length,
+    diff: document.querySelector('#diffBox').textContent,
+    counter: document.querySelector('#phraseCounter').textContent
+  })`);
+  check('передача фразы: принята', /ok/.test(t4.cls) && /верно/i.test(t4.text), { text: t4.text.slice(0, 160), keyedMs: keyedMs });
+  check('передача фразы: живой текст и граница слов', t4.live.replace(/\s+/g, '') === phrase4.replace(/\s+/g, '') && t4.gaps === 1, { live: t4.live, gaps: t4.gaps, phrase: phrase4 });
+  await shot('05-mode4-phrase.png');
+
+  /* -------------------- 6. Настройки -------------------- */
+  await js(`(function () {
+    const el = document.querySelector('#wpmRange');
+    el.value = 24;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  })()`);
+  await wait(200);
+  const setInfo = await js(`({
+    wpm: AppCtx.settings.wpm,
+    stored: JSON.parse(localStorage.getItem('morseLab.settings.v1') || '{}').wpm,
+    hint: document.querySelector('#speedHint').textContent,
+    meta: document.querySelector('#liveMeta').textContent
+  })`);
+  check('настройки: WPM меняется и сохраняется', setInfo.wpm === 24 && setInfo.stored === 24, setInfo);
+  check('настройки: пересчёт точки', /50/.test(setInfo.hint) || /50/.test(setInfo.meta), setInfo);
+
+  await js(`AppCtx.openPicker('letters'); true`);
+  await wait(300);
+  const picker = await js(`({
+    modal: !document.querySelector('#modalBackdrop').hidden,
+    chips: document.querySelectorAll('#modal [data-pick-id]').length,
+    tabs: document.querySelectorAll('#modal [data-pick-cat]').length
+  })`);
+  check('выбор знаков: модальное окно', picker.modal && picker.chips === 32 && picker.tabs === 6, picker);
+  await js(`document.querySelector('#modal [data-pick-cat="qcodes"]').click(); true`);
+  await wait(150);
+  const pickerQ = await js(`({ chips: document.querySelectorAll('#modal [data-pick-id]').length, count: document.querySelector('#pickCount').textContent })`);
+  check('выбор знаков: вкладка Q-кодов', pickerQ.chips === 15 && /15/.test(pickerQ.count), pickerQ);
+  await js(`document.querySelector('#modal [data-act="closeModal"]').click(); true`);
+  await wait(200);
+
+  /* -------------------- 7. Обучение -------------------- */
+  await js(`AppCtx.setView('learn'); true`);
+  await wait(900);
+  const learn = await js(`({
+    lessons: document.querySelectorAll('.lesson-btn').length,
+    cards: document.querySelectorAll('.new-symbol').length,
+    title: document.querySelector('#lessonBody h2').textContent,
+    symbols: Array.prototype.map.call(document.querySelectorAll('.lesson-btn .lsyms'), function (e) { return e.textContent; }).slice(0, 3),
+    total: document.querySelector('#learnedTotal').textContent,
+    locked: document.querySelectorAll('.lesson-btn.locked').length
+  })`);
+  check('курс: 40 уроков и 2 новые карточки', learn.lessons === 40 && learn.cards === 2, learn);
+  check('курс: первый урок E/T', learn.symbols[0] === 'E T', learn.symbols);
+  check('курс: остальные уроки закрыты', learn.locked === 39, learn.locked);
+
+  await js(`AppCtx.$('#lessonBody [data-act="startDrill"]').click(); true`);
+  await wait(700);
+  let lastPhase = '';
+  for (let i = 0; i < 30; i++) {
+    const q = await js(`(function () {
+      const st = MorseLearn._debugState();
+      if (st.phase !== 'drill') return { phase: st.phase };
+      const e = st.questions[st.qIndex];
+      const el = document.querySelector('#learnAnswer');
+      el.value = e.latin || e.cyr || e.id;
+      document.querySelector('#learnForm').requestSubmit();
+      return { phase: st.phase, qIndex: st.qIndex, id: e.id };
+    })()`);
+    lastPhase = q.phase;
+    if (q.phase !== 'drill') break;
+    await wait(1250);
+  }
+  const learnResult = await js(`(function () {
+    const st = MorseLearn._debugState();
+    const prog = MorseLearn._debugProgress();
+    return {
+      phase: st.phase,
+      correct: st.correct,
+      pct: st.lastPct,
+      passed: st.lastPassed,
+      completed: !!prog.completed['l1'],
+      score: prog.completed['l1'] && prog.completed['l1'].score,
+      lesson2locked: document.querySelector('.lesson-btn[data-lesson="1"]').classList.contains('locked'),
+      learned: document.querySelector('#learnedCount').textContent,
+      sidebar: document.querySelector('#courseSub').textContent,
+      resultTitle: document.querySelector('#lessonBody h2') && document.querySelector('#lessonBody h2').textContent
+    };
+  })()`);
+  check('курс: тренировка завершена', learnResult.phase === 'result', learnResult);
+  check('курс: урок 1 засчитан', learnResult.completed && learnResult.score >= 75, learnResult);
+  check('курс: урок 2 открыт', !learnResult.lesson2locked, learnResult);
+  check('курс: прогресс в сайдбаре обновлён', learnResult.learned === '2', learnResult.learned);
+  await shot('06-learn-result.png');
+
+  await js(`AppCtx.$('#lessonBody [data-act="nextLesson"]').click(); true`);
+  await wait(600);
+  const lesson2 = await js(`({ title: document.querySelector('#lessonBody h2').textContent, cards: document.querySelectorAll('.new-symbol').length })`);
+  check('курс: переход к уроку 2', /Урок 2/.test(lesson2.title) && lesson2.cards === 2, lesson2);
+
+  /* -------------------- 8. Справочник -------------------- */
+  await js(`window.morseAPI.openReference(); true`);
+  await new Promise(function (resolve) {
+    if (ref.webContents.isLoading()) ref.webContents.once('did-finish-load', resolve);
+    else resolve();
+  });
+  await wait(900);
+  const refInfo = await ref.webContents.executeJavaScript(`({
+    tabs: document.querySelectorAll('.ref-tab').length,
+    rows: document.querySelectorAll('.ref-table tbody tr').length,
+    firstSection: document.querySelector('#refContent h2').textContent,
+    letters: document.querySelectorAll('.ref-table tbody tr').length
+  })`, true);
+  check('справочник: 9 вкладок', refInfo.tabs === 9, refInfo.tabs);
+  check('справочник: таблицы отрисованы', refInfo.rows > 100, refInfo.rows);
+
+  await ref.webContents.executeJavaScript(`(function () {
+    const s = document.querySelector('#refSearch');
+    s.value = 'QTH';
+    s.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  })()`, true);
+  await wait(350);
+  const refSearch = await ref.webContents.executeJavaScript(`({
+    rows: document.querySelectorAll('.ref-table tbody tr').length,
+    note: document.querySelector('.ref-note') && document.querySelector('.ref-note').textContent,
+    hit: document.querySelector('#refContent').textContent.indexOf('QTH') !== -1
+  })`, true);
+  check('справочник: поиск QTH фильтрует', refSearch.rows > 0 && refSearch.rows < 119 && refSearch.hit, refSearch);
+
+  await ref.webContents.executeJavaScript(`(function () {
+    const s = document.querySelector('#refSearch');
+    s.value = '';
+    s.dispatchEvent(new Event('input', { bubbles: true }));
+    document.querySelector('[data-tab="prosigns"]').click();
+    return true;
+  })()`, true);
+  await wait(350);
+  const refTab = await ref.webContents.executeJavaScript(`({
+    active: document.querySelector('.ref-tab.active').textContent,
+    rows: document.querySelectorAll('.ref-table tbody tr').length,
+    play: document.querySelectorAll('.ref-table .mini-play').length
+  })`, true);
+  check('справочник: вкладка prosigns', refTab.active === 'Процедурные сигналы' && refTab.rows === 9 && refTab.play === 9, refTab);
+  await shot('07-reference.png', ref);
+  await ref.webContents.executeJavaScript(`document.querySelector('[data-tab="theory"]').click(); true`, true);
+  await wait(300);
+  const theory = await ref.webContents.executeJavaScript(`({ cards: document.querySelectorAll('.theory-card').length, tables: document.querySelectorAll('.timing-table').length })`, true);
+  check('справочник: вкладка теории', theory.cards === 7 && theory.tables === 1, theory);
+
+  /* -------------------- 9. Пунктуация и светлая тема -------------------- */
+  await ref.webContents.executeJavaScript(`document.querySelector('[data-tab="punctuation"]').click(); true`, true);
+  await wait(400);
+  const punct = await ref.webContents.executeJavaScript(`({
+    active: document.querySelector('.ref-tab.active').textContent,
+    rows: document.querySelectorAll('.ref-table tbody tr').length,
+    mismatch: document.querySelectorAll('.ref-table tbody tr.mismatch').length,
+    headers: Array.prototype.map.call(document.querySelectorAll('.ref-table thead th'), function (th) { return th.textContent; }),
+    warn: !!document.querySelector('.warn-text'),
+    ruEmpty: document.querySelectorAll('.ref-table .na').length
+  })`, true);
+  check('пунктуация: 19 строк соответствия', punct.rows === 19, punct);
+  check('пунктуация: 5 несовпадений подсвечены', punct.mismatch === 5, punct.mismatch);
+  check('пунктуация: колонки латиница/кириллица', punct.headers.length === 5 && /Латиница/.test(punct.headers[0]) && /Кириллица/.test(punct.headers[1]), punct.headers);
+  check('пунктуация: пояснение о жёлтых строках', punct.warn, punct.warn);
+
+  await js(`AppCtx.setMode(1); AppCtx.setView('trainer'); true`);
+  await wait(800);
+  await js(`document.querySelector('#btnTheme').click(); true`);
+  await wait(600);
+  const themeInfo = await js(`({
+    theme: document.documentElement.dataset.theme,
+    stored: localStorage.getItem('morseLab.theme.v1'),
+    label: document.querySelector('#btnTheme').textContent,
+    lightVar: getComputedStyle(document.documentElement).getPropertyValue('--text').trim()
+  })`);
+  check('тема: переключение на светлую', themeInfo.theme === 'light' && themeInfo.stored === 'light' && themeInfo.label === '☾', themeInfo);
+  check('тема: светлая палитра применена', themeInfo.lightVar === '#17243a', themeInfo.lightVar);
+  await shot('08-light-trainer.png');
+
+  await wait(350);
+  const refTheme = await ref.webContents.executeJavaScript(`document.documentElement.dataset.theme`, true);
+  check('тема: синхронизирована со справочником', refTheme === 'light', refTheme);
+  await shot('09-punctuation-light.png', ref);
+
+  await ref.webContents.executeJavaScript(`document.querySelector('#btnTheme').click(); true`, true);
+  await wait(500);
+  const themeBack = await js(`({ main: document.documentElement.dataset.theme, stored: localStorage.getItem('morseLab.theme.v1') })`);
+  const refBack = await ref.webContents.executeJavaScript(`document.documentElement.dataset.theme`, true);
+  check('тема: переключение из справочника обновляет оба окна', themeBack.main === 'dark' && refBack === 'dark', { main: themeBack, ref: refBack });
+
+  /* -------------------- Итог -------------------- */
+  const errors = await js(`window.__morseErrors || []`);
+  const failed = results.filter(function (r) { return !r.ok; });
+  console.log('SUMMARY', JSON.stringify({
+    total: results.length,
+    passed: results.length - failed.length,
+    failed: failed.map(function (r) { return r.name; }),
+    pageErrors: pageErrors,
+    rendererErrors: errors
+  }, null, 2));
+
+  await wait(300);
+  app.exit(failed.length ? 1 : 0);
+}).catch(function (err) {
+  console.error('SMOKE_ERROR', err && err.stack ? err.stack : err);
+  app.exit(2);
+});

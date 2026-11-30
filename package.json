@@ -1,0 +1,35 @@
+{
+  "name": "morse-lab",
+  "version": "1.0.0",
+  "description": "Morse Lab — тренажёр приёма и передачи азбуки Морзе (латиница и кириллица)",
+  "main": "main.js",
+  "author": "Morse Lab",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "smoke": "electron tools/smoke.js",
+    "dist": "electron-builder --win portable --x64"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "ru.morselab.trainer",
+    "productName": "Morse Lab",
+    "files": [
+      "main.js",
+      "preload.js",
+      "app/**/*",
+      "build/icon.png",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "portable"
+      ],
+      "icon": "build/icon.png",
+      "artifactName": "MorseLab-${version}.${ext}"
+    }
+  }
+}
