@@ -165,7 +165,9 @@ npm run dist
 
 Одностраничный лендинг для GitHub Pages лежит в [`docs/index.html`](docs/index.html). Он содержит SEO-метаданные, Open Graph, Twitter Card, JSON-LD (`SoftwareApplication` и `FAQPage`), `robots.txt`, `sitemap.xml` и `.nojekyll`.
 
-Для публикации включите GitHub Pages с источником **Deploy from a branch → `main` → `/docs`**. Если имя репозитория или домен отличаются от `agenticaijs.github.io/morse-lab`, замените абсолютные URL в `docs/index.html`, `docs/robots.txt` и `docs/sitemap.xml`.
+Деплой автоматизирован через GitHub Actions: [`.github/workflows/pages.yml`](.github/workflows/pages.yml) публикует папку `docs/` при каждом пуше в `main` и сам включает Pages для репозитория. Альтернативный ручной вариант: **Settings → Pages → Deploy from a branch → `main` → `/docs`**.
+
+Если имя репозитория или домен отличаются от `agenticaijs.github.io/morse-lab`, замените абсолютные URL в `docs/index.html`, `docs/robots.txt` и `docs/sitemap.xml`.
 
 ## Структура проекта
 
@@ -182,6 +184,7 @@ app/js/app.js        Логика тренажёра, настройки, чет
 app/js/learn.js      Курс, задания, прогресс
 app/js/reference.js  Справочник: вкладки, поиск, воспроизведение
 docs/                GitHub Pages: лендинг, стили, robots, sitemap, скриншоты
+.github/workflows/   Автодеплой лендинга на GitHub Pages
 tools/smoke.js       Сквозной тест (62 проверки)
 tools/make-icon.js   Генератор иконки приложения
 ```
