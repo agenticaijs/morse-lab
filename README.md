@@ -2,6 +2,8 @@
 
 **Morse Lab** — бесплатный офлайн-тренажёр азбуки Морзе и CW для Windows 10/11. Приём на слух, передача телеграфным ключом, реальные QSO-сценарии, курс обучения с нуля и справочник международной (ITU) и русской (кириллической) азбуки — в одном портативном приложении.
 
+**Сайт:** [agenticaijs.github.io/morse-lab](https://agenticaijs.github.io/morse-lab/) · **Скачать:** [MorseLab-1.0.0.exe](https://github.com/agenticaijs/morse-lab/releases/latest/download/MorseLab-1.0.0.exe)
+
 [![Windows 11](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D4?logo=windows11&logoColor=white)](#скачать-и-запустить)
 [![Version](https://img.shields.io/badge/version-1.0.0-59b5ff)](#скачать-и-запустить)
 [![License](https://img.shields.io/badge/license-MIT-46d69b)](LICENSE)
@@ -163,7 +165,7 @@ npm run dist
 
 ## Сайт проекта
 
-Одностраничный лендинг для GitHub Pages лежит в [`docs/index.html`](docs/index.html). Он содержит SEO-метаданные, Open Graph, Twitter Card, JSON-LD (`SoftwareApplication` и `FAQPage`), `robots.txt`, `sitemap.xml` и `.nojekyll`.
+Одностраничный лендинг для GitHub Pages лежит в [`docs/index.html`](docs/index.html) и опубликован по адресу **https://agenticaijs.github.io/morse-lab/**. Он содержит SEO-метаданные, Open Graph, Twitter Card, JSON-LD (`SoftwareApplication` и `FAQPage`), `robots.txt`, `sitemap.xml` и `.nojekyll`.
 
 Деплой автоматизирован через GitHub Actions: [`.github/workflows/pages.yml`](.github/workflows/pages.yml) публикует папку `docs/` при каждом пуше в `main` и сам включает Pages для репозитория. Альтернативный ручной вариант: **Settings → Pages → Deploy from a branch → `main` → `/docs`**.
 
