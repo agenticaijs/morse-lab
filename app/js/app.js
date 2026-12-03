@@ -15,7 +15,7 @@
     effWpm: 12,
     tone: 700,
     volume: 0.55,
-    alphabet: 'both',
+    alphabet: 'latin',
     categories: {
       letters: true, digits: true, punctuation: false,
       prosigns: false, qcodes: false, abbreviations: false
@@ -57,6 +57,7 @@
   }
 
   let settings = loadSettings();
+  if (settings.alphabet !== 'latin' && settings.alphabet !== 'cyr') settings.alphabet = 'latin';
 
   function saveSettings() {
     try { localStorage.setItem(LS_SETTINGS, JSON.stringify(settings)); } catch (e) {}
@@ -203,7 +204,10 @@
 
   function compactLabel(entry) {
     if (!entry) return '?';
-    if (entry.category === 'letters') return entry.latin || entry.cyr;
+    if (entry.category === 'letters') {
+      if (settings.alphabet === 'cyr') return entry.cyr || entry.latin;
+      return entry.latin || entry.cyr;
+    }
     return entry.label || entry.id;
   }
 
@@ -259,7 +263,18 @@
     if (!entry) return false;
     const val = String(input == null ? '' : input).toUpperCase().replace(/Ё/g, 'Е').replace(/\s+/g, ' ').trim();
     if (!val) return false;
-    return variantsOf(entry).some(function (v) { return v === val; });
+    if (variantsOf(entry).some(function (v) { return v === val; })) return true;
+    if (entry.category !== 'punctuation') return false;
+    // Один код Морзе может обозначать разные знаки в ITU и русской традиции:
+    // например, «точка» (ITU) и «запятая» (рус.) передаются как .-.-.-
+    const targetCode = D.codeOf(entry);
+    return (D.punctuationPairs || []).some(function (p) {
+      const code = p.latinCode || p.cyrCode;
+      if (!code || code !== targetCode) return false;
+      return [p.latin, p.cyr].some(function (sym) {
+        return sym && String(sym).toUpperCase().trim() === val;
+      });
+    });
   }
 
   function normToken(tok) {
@@ -360,6 +375,52 @@
       if (settings.categories[cat]) pool = pool.concat(poolForCategory(cat));
     });
     return pool;
+  }
+
+  /* ---- Виртуальная клавиатура знаков препинания ---- */
+  function punctKeyMarkup(sym, name, alt, code) {
+    return '<button type="button" class="pk-key' + (alt ? ' alt' : '') + '" data-punct="' + escapeHtml(sym) + '"' +
+      ' title="' + escapeHtml((name || sym) + ' · код ' + codeText(code)) + '">' +
+      '<span class="pk-sym">' + escapeHtml(sym) + '</span>' +
+      '<span class="pk-name">' + escapeHtml(alt ? 'рус.' : (name || '')) + '</span>' +
+      '</button>';
+  }
+
+  function punctuationKeyboardMarkup() {
+    if (!settings.categories.punctuation) return '';
+    const entries = poolForCategory('punctuation');
+    if (!entries.length) return '';
+    const codes = {};
+    const seen = {};
+    entries.forEach(function (e) {
+      codes[D.codeOf(e)] = true;
+      seen[e.label || e.id] = true;
+    });
+    const keys = entries.map(function (e) {
+      return punctKeyMarkup(e.label || e.id, e.name, false, D.codeOf(e));
+    });
+    (D.punctuationPairs || []).forEach(function (p) {
+      const code = p.latinCode || p.cyrCode;
+      if (!code || !codes[code]) return;
+      [[p.latin, p.latinName], [p.cyr, p.cyrName]].forEach(function (pair) {
+        const sym = pair[0];
+        if (!sym || seen[sym]) return;
+        seen[sym] = true;
+        keys.push(punctKeyMarkup(sym, pair[1], true, code));
+      });
+    });
+    return '<div class="punct-keyboard" id="punctKeyboard" hidden>' +
+      '<div class="pk-head"><b>Виртуальная клавиатура</b>' +
+      '<span>Один код Морзе может означать разные знаки в ITU и русской традиции — подойдёт любой.</span></div>' +
+      '<div class="pk-keys">' + keys.join('') + '</div>' +
+      '</div>';
+  }
+
+  function updatePunctKeyboard() {
+    const kb = $('#punctKeyboard');
+    if (!kb) return;
+    const entry = state.question && state.question.entry;
+    kb.hidden = !entry || entry.category !== 'punctuation';
   }
 
   /* ---- Очередь сессии для режимов 1–2: знаки без повторов ---- */
@@ -591,6 +652,38 @@
     renderStats();
   }
 
+  function paintLangSwitch() {
+    const sw = $('#langSwitch');
+    if (!sw) return;
+    $$('[data-lang]', sw).forEach(function (btn) {
+      const on = btn.dataset.lang === settings.alphabet;
+      btn.classList.toggle('on', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  function setAlphabet(next) {
+    const value = next === 'cyr' ? 'cyr' : 'latin';
+    if (settings.alphabet === value) return;
+    settings.alphabet = value;
+    saveSettings();
+    paintLangSwitch();
+    renderSettings();
+    if (state.mode === 1 || state.mode === 2) {
+      state.session = freshSession();
+      state.queue = null;
+      state.queueTotal = 0;
+      state.queueSig = '';
+      state.sessionDone = false;
+      state.question = null;
+      state.answered = false;
+      state.evaluated = false;
+      renderStage();
+      renderStats();
+    }
+    toast(value === 'cyr' ? 'Язык кода: кириллица (русский)' : 'Язык кода: латиница (ITU)');
+  }
+
   function setView(view) {
     if (view === state.view) return;
     state.view = view;
@@ -761,7 +854,7 @@
       '<div class="theory-grid">' +
       '<div class="theory-card"><h3>Что внутри</h3><ul>' +
       '<li>4 режима тренировки: приём и передача одиночных знаков, приём и передача радиообмена.</li>' +
-      '<li>Курс с нуля: 40 уроков, не более 4 новых знаков за урок, старт с Е и Т.</li>' +
+      '<li>Курс с нуля: 29 уроков по 4 новых знака, старт с Е и Т.</li>' +
       '<li>Отдельное окно-справочник: буквы, цифры, пунктуация, процедурные сигналы, Q-коды, сокращения, сценарии.</li>' +
       '<li>Гибкие категории и выбор отдельных знаков, Farnsworth, тон и громкость.</li></ul></div>' +
       '<div class="theory-card"><h3>Горячие клавиши</h3><ul>' +
@@ -828,12 +921,6 @@
           '</div>';
       }).join('') +
       '</div>' +
-      '<div class="set-row" style="margin-top:10px"><span class="set-label">Алфавит букв</span>' +
-      '<div class="seg" data-seg="alphabet">' +
-      '<button data-alpha="latin" class="' + (settings.alphabet === 'latin' ? 'on' : '') + '">Aa</button>' +
-      '<button data-alpha="both" class="' + (settings.alphabet === 'both' ? 'on' : '') + '">Обе</button>' +
-      '<button data-alpha="cyr" class="' + (settings.alphabet === 'cyr' ? 'on' : '') + '">Аа</button>' +
-      '</div></div>' +
       '<div class="hint-line">Клик по строке включает или выключает категорию. «Выбрать» — отдельные знаки.</div>' +
       '</div>';
   }
@@ -1071,15 +1158,6 @@
       });
     });
 
-    $$('[data-alpha]', panel).forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        settings.alphabet = btn.dataset.alpha;
-        saveSettings();
-        renderSettings();
-        renderStage();
-      });
-    });
-
     $$('[data-scn]', panel).forEach(function (row) {
       row.addEventListener('click', function () {
         const id = row.dataset.scn;
@@ -1314,6 +1392,7 @@
       '<div class="answer-hint" id="answerHint"></div></div>' +
       '<button class="btn primary" type="submit" id="checkBtn">Проверить</button>' +
       '</div></form>' +
+      punctuationKeyboardMarkup() +
       '<div class="feedback" id="feedback"></div>' +
       '<div class="stage-note"><b>Как узнавать на слух.</b> Не считайте точки и тире — запоминайте рисунок и напев целиком. ' +
       'Если знак не узнаётся, нажмите «Слушать» ещё раз: повтор в том же темпе полезнее, чем разбор по элементам. ' +
@@ -1331,6 +1410,15 @@
     $('#playBtn').addEventListener('click', function () {
       audio.prime();
       playCurrent1();
+    });
+    $$('[data-punct]', stage).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const input = $('#answerInput');
+        if (!input) return;
+        input.value = btn.dataset.punct;
+        input.focus();
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
     });
 
     newQuestion1(true);
@@ -1382,6 +1470,7 @@
     }
     hideFeedback();
     updateHint1();
+    updatePunctKeyboard();
     updateFoot1();
     setPlaying(false);
     if (settings.autoPlay) {
@@ -1421,11 +1510,15 @@
     const detail = '<b>' + escapeHtml(displayLabel(entry)) + '</b>' +
       (entry.category === 'letters' ? ' <span class="muted">(' + escapeHtml(entryTitle(entry)) + ')</span>' : '') +
       ' · ' + codeHtml(D.codeOf(entry), 'accent');
+    const altNote = (ok && entry.category === 'punctuation' &&
+      String(value).trim() !== (entry.label || entry.id))
+      ? '<br><span class="muted">Этот знак использует тот же код Морзе — ответ принят.</span>'
+      : '';
 
     if (ok) {
       const finished = state.queue && state.queue.length === 0;
       showFeedback('ok', 'Верно!',
-        detail + '<br>' + escapeHtml(entryNote(entry) || '') +
+        detail + '<br>' + escapeHtml(entryNote(entry) || '') + altNote +
         (finished ? '<br><span class="muted">Это был последний знак сессии.</span>'
           : (settings.autoNext ? '' : '<br><span class="muted">Enter — следующий знак</span>')));
       if (settings.autoNext) later(newQuestion1, 1000);
@@ -1980,6 +2073,14 @@
       });
     }
 
+    const langSwitch = $('#langSwitch');
+    if (langSwitch) {
+      langSwitch.addEventListener('click', function (e) {
+        const btn = e.target.closest('[data-lang]');
+        if (btn) setAlphabet(btn.dataset.lang);
+      });
+    }
+
     const refBtn = $('#btnReference');
     if (refBtn) refBtn.addEventListener('click', openReference);
 
@@ -2104,6 +2205,7 @@
     plural: plural,
     setMode: setMode,
     setView: setView,
+    setAlphabet: setAlphabet,
     getState: function () { return state; },
     $: $,
     $$: $$
@@ -2112,6 +2214,7 @@
   /* ================= Запуск ================= */
   function initApp() {
     applyTheme(theme, true);
+    paintLangSwitch();
     renderModeCards();
     renderSettings();
     renderStage();

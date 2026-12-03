@@ -275,7 +275,43 @@ button, input, textarea, select { font-family: inherit; }
 }
 .page-head h1 { margin: 0 0 5px; font-size: 27px; font-weight: 650; letter-spacing: -0.02em; }
 .page-head p { margin: 0; color: var(--muted); font-size: 13px; max-width: 720px; line-height: 1.5; }
-.head-actions { display: flex; gap: 8px; flex-shrink: 0; }
+.head-actions { display: flex; gap: 8px; flex-shrink: 0; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+
+/* Переключатель языка кода */
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 11px;
+  border: 1px solid var(--stroke);
+  background: var(--tint-1);
+}
+.lang-switch .lang-caption {
+  padding: 0 6px 0 5px;
+  font-size: 10px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.lang-switch button {
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.14s, color 0.14s, border-color 0.14s;
+}
+.lang-switch button:hover { background: var(--tint-3); color: var(--text); }
+.lang-switch button.on {
+  background: var(--accent-soft);
+  border-color: rgba(89, 181, 255, 0.38);
+  color: var(--accent);
+}
 
 /* ---------------- Режимы ---------------- */
 .mode-grid {
@@ -462,6 +498,50 @@ button, input, textarea, select { font-family: inherit; }
   gap: 5px;
   pointer-events: none;
 }
+
+/* Виртуальная клавиатура знаков препинания */
+.punct-keyboard {
+  margin-top: 12px;
+  padding: 11px 12px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--stroke);
+  background: var(--tint-1);
+}
+.punct-keyboard[hidden] { display: none; }
+.punct-keyboard .pk-head {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  margin-bottom: 9px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--dim);
+}
+.punct-keyboard .pk-head b { color: var(--muted); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; }
+.punct-keyboard .pk-keys { display: flex; flex-wrap: wrap; gap: 6px; }
+.punct-keyboard .pk-key {
+  min-width: 42px;
+  height: 44px;
+  padding: 4px 8px 3px;
+  border-radius: 9px;
+  border: 1px solid var(--stroke-strong);
+  background: var(--shade-2);
+  color: var(--text);
+  cursor: pointer;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  transition: border-color 0.14s, background 0.14s, transform 0.08s;
+}
+.punct-keyboard .pk-key:hover { border-color: rgba(89, 181, 255, 0.5); background: var(--tint-3); }
+.punct-keyboard .pk-key:active { transform: translateY(1px); }
+.punct-keyboard .pk-key.alt { border-style: dashed; }
+.punct-keyboard .pk-sym { font-family: var(--mono); font-size: 17px; line-height: 1; }
+.punct-keyboard .pk-name { font-size: 9px; line-height: 1; color: var(--dim); white-space: nowrap; }
+.punct-keyboard .pk-key.alt .pk-name { color: var(--accent-2); }
 
 /* Кнопки */
 .btn {

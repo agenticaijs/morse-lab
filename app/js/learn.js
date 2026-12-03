@@ -72,13 +72,18 @@
 
   function lessonSymbolsLine(lesson) {
     return lesson.newEntries.map(function (e) {
-      if (e.category === 'letters') return e.latin || e.cyr;
+      if (e.category === 'letters') {
+        if (AppCtx.settings.alphabet === 'cyr') return e.cyr || e.latin;
+        return e.latin || e.cyr;
+      }
       return e.label || e.id;
     }).join(' ');
   }
 
   function symbolLabel(entry) {
     if (entry.category === 'letters') {
+      if (AppCtx.settings.alphabet === 'cyr') return entry.cyr || entry.latin;
+      if (AppCtx.settings.alphabet === 'latin') return entry.latin || entry.cyr;
       return [entry.latin, entry.cyr].filter(Boolean).join(' / ');
     }
     return entry.label || entry.id;
@@ -155,7 +160,7 @@
     root.innerHTML =
       '<div class="learn-hero card">' +
       '<div><h2>Обучение с нуля</h2>' +
-      '<p>Короткие уроки по 2–4 новых знака. Сначала слушаем и разбираем напев, затем проверяем узнавание на слух. ' +
+      '<p>Короткие уроки по 4 новых знака. Сначала слушаем и разбираем напев, затем проверяем узнавание на слух. ' +
       'Стартуем с «Е» и «Т» — самых простых сигналов, постепенно добавляя буквы, цифры, знаки, сигналы, Q-коды и сокращения.</p></div>' +
       '<div class="hero-progress">' +
       '<div class="top"><span>Изучено знаков</span><span><b id="lhCount">0</b> / <span id="lhTotal">0</span></span></div>' +
@@ -302,6 +307,7 @@
   }
 
   function lessonNote(lesson) {
+    if (lesson.stage === 'mixed') return 'Смешанный блок: на стыке разделов в урок попали знаки из соседних групп. Слушайте ритм и опирайтесь на уже знакомые рисунки.';
     if (lesson.stage === 'letters') return 'Слушайте ритм: точка — короткий сигнал, тире — длинный. Проговаривайте напев, пока не запомнится рисунок.';
     if (lesson.stage === 'digits') return 'Цифры имеют длинные структуры: от 1 до 5 тире прибавляется по одному, от 6 до 0 — наоборот, точек становится меньше.';
     if (lesson.stage === 'punctuation') return 'Знаки препинания в русской и международной традиции местами расходятся — в справочнике есть пометки.';

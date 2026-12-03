@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Morse Lab — тренажёр азбуки Морзе и CW для Windows</title>
+  <meta name="description" content="Бесплатный тренажёр азбуки Морзе для Windows 11: приём на слух, передача ключом, QSO-сценарии, курс с нуля по 4 знака, справочник латиницы и кириллицы. Скачать Morse Lab.">
+  <meta name="keywords" content="азбука Морзе, тренажёр морзянки, Morse код, CW, радиолюбитель, приём на слух, передача Морзе, Q-коды, обучение с нуля, скачать Morse Lab">
+  <meta name="author" content="Morse Lab">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta name="theme-color" content="#0b111c">
+  <link rel="canonical" href="https://agenticaijs.github.io/morse-lab/">
+  <link rel="icon" type="image/png" href="./favicon.png">
+  <link rel="apple-touch-icon" href="./favicon.png">
+  <link rel="stylesheet" href="./styles.css">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Morse Lab">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:title" content="Morse Lab — тренажёр азбуки Морзе и CW">
+  <meta property="og:description" content="Приём на слух, передача ключом, реальные QSO и курс с нуля. Латиница и кириллица, справочник, статистика и светлая тема. Бесплатно для Windows.">
+  <meta property="og:url" content="https://agenticaijs.github.io/morse-lab/">
+  <meta property="og:image" content="https://agenticaijs.github.io/morse-lab/trainer.png">
+  <meta property="og:image:alt" content="Главный экран тренажёра Morse Lab">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Morse Lab — тренажёр азбуки Морзе и CW">
+  <meta name="twitter:description" content="Приём на слух, передача ключом, QSO-сценарии и курс с нуля. Бесплатно для Windows 11.">
+  <meta name="twitter:image" content="https://agenticaijs.github.io/morse-lab/trainer.png">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SoftwareApplication",
+        "name": "Morse Lab",
+        "alternateName": "Morse Lab — тренажёр азбуки Морзе",
+        "applicationCategory": "EducationalApplication",
+        "applicationSubCategory": "Азбука Морзе и радиосвязь",
+        "operatingSystem": "Windows 11, Windows 10",
+        "url": "https://agenticaijs.github.io/morse-lab/",
+        "downloadUrl": "https://github.com/agenticaijs/morse-lab/releases/latest",
+        "softwareVersion": "1.0.0",
+        "fileSize": "106MB",
+        "inLanguage": "ru",
+        "isAccessibleForFree": true,
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "RUB"
+        },
+        "description": "Бесплатный офлайн-тренажёр азбуки Морзе для Windows: приём на слух, передача ключом, QSO-сценарии, курс с нуля, справочник латиницы и кириллицы.",
+        "screenshot": [
+          "https://agenticaijs.github.io/morse-lab/trainer.png",
+          "https://agenticaijs.github.io/morse-lab/learn.png",
+          "https://agenticaijs.github.io/morse-lab/reference.png"
+        ],
+        "featureList": [
+          "Приём одиночных знаков на слух",
+          "Передача на прямом ключе",
+          "Приём и передача фраз в QSO-сценариях",
+          "Курс обучения с нуля: 29 уроков по 4 знака",
+          "Справочник ITU и русской азбуки",
+          "Виртуальная клавиатура знаков препинания",
+          "Светлая и тёмная тема",
+          "Статистика и сохранение прогресса"
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Morse Lab бесплатный?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Да. Приложение распространяется бесплатно как портативный EXE для Windows 10 и Windows 11. Установка не требуется."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Нужен ли интернет для занятий?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Нет. Все уроки, звук, справочник и статистика работают офлайн. Интернет нужен только для скачивания новой версии."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Чем отличается латиница от кириллицы в тренажёре?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Переключатель «Код» меняет отображение букв: международная латиница (ITU) или русская кириллица. Для знаков препинания тренажёр принимает эквивалентные символы, если один код Морзе в двух традициях означает разные знаки."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Сколько времени занимает курс с нуля?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "В курсе 29 уроков по 4 новых знака. Каждый урок занимает около 10–15 минут: знакомство, мнемоника, прослушивание и 12 заданий с проходным баллом 75%."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Можно ли заниматься с нуля без радиолюбительского опыта?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Да. Курс начинается с самых простых сигналов E и T, постепенно добавляет буквы, цифры, пунктуацию, процедурные сигналы, Q-коды и служебные сокращения."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Перейти к содержимому</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#top" aria-label="Morse Lab — на главную">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="brand-text"><b>Morse Lab</b><small>азбука Морзе · CW</small></span>
+      </a>
+      <nav class="nav" id="nav" aria-label="Основная навигация">
+        <a href="#features">Возможности</a>
+        <a href="#modes">Режимы</a>
+        <a href="#course">Курс</a>
+        <a href="#reference">Справочник</a>
+        <a href="#faq">Вопросы</a>
+        <a class="nav-cta" href="#download">Скачать</a>
+      </nav>
+      <div class="header-actions">
+        <button class="icon-btn" id="themeBtn" type="button" aria-label="Переключить тему" title="Переключить тему">☀</button>
+        <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="Открыть меню" aria-expanded="false" aria-controls="nav">☰</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top">
+      <div class="hero-glow" aria-hidden="true"></div>
+      <div class="wrap hero-inner">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="dot"></span> Windows 11 · Portable · Бесплатно</p>
+          <h1>Азбука Морзе<br><span class="grad">с нуля до уверенного QSO</span></h1>
+          <p class="lead">Morse Lab — офлайн-тренажёр для тех, кто учит морзянку и CW. Приём на слух, передача ключом, реальные радиосценарии, курс по 4 знака и справочник латиницы и кириллицы.</p>
+          <div class="hero-actions">
+            <a class="btn primary" href="#download">Скачать для Windows</a>
+            <a class="btn ghost" href="#modes">Посмотреть режимы</a>
+          </div>
+          <dl class="hero-stats">
+            <div><dt>4</dt><dd>режима тренировки</dd></div>
+            <div><dt>29</dt><dd>уроков по 4 знака</dd></div>
+            <div><dt>119</dt><dd>строк в справочнике</dd></div>
+            <div><dt>RU</dt><dd>латиница и кириллица</dd></div>
+          </dl>
+        </div>
+        <figure class="hero-shot">
+          <div class="shot-frame">
+            <img src="./trainer.png" width="1440" height="900" alt="Тренажёр Morse Lab: режим приёма одиночных знаков на слух" fetchpriority="high">
+          </div>
+          <figcaption>Приём на слух: очередь без повторов, возврат ошибок и живая статистика.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section" id="features">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Возможности</p>
+          <h2>Всё для морзянки — в одном приложении</h2>
+          <p>Не просто генератор звука, а законченный тренажёр: от первых точек и тире до обмена позывными в эфире.</p>
+        </div>
+        <div class="feature-grid">
+          <article class="card">
+            <div class="card-ico">🎧</div>
+            <h3>Приём на слух</h3>
+            <p>Одиночные знаки и целые фразы. Очередь сессии не повторяет знаки, а ошибки возвращаются позже — без зубрёжки по кругу.</p>
+          </article>
+          <article class="card">
+            <div class="card-ico">⌨️</div>
+            <h3>Передача ключом</h3>
+            <p>Прямой ключ с оценкой ритма: точка, тире и паузы сравниваются с эталоном ITU. Подходит для постановки руки.</p>
+          </article>
+          <article class="card">
+            <div class="card-ico">📡</div>
+            <h3>Реальные QSO</h3>
+            <p>Вызов, обмен рапортами, погода, аппаратура и завершение связи. 6 сценариев и 12 фраз в каждом.</p>
+          </article>
+          <article class="card">
+            <div class="card-ico">🎓</div>
+            <h3>Курс с нуля</h3>
+            <p>29 уроков ровно по 4 новых знака: буквы, цифры, пунктуация, процедурные сигналы, Q-коды и сокращения.</p>
+          </article>
+          <article class="card">
+            <div class="card-ico">📚</div>
+            <h3>Справочник ITU и RU</h3>
+            <p>Латиница и кириллица рядом, коды, мнемоники и пометки о расхождениях двух традиций. 119 строк и поиск.</p>
+          </article>
+          <article class="card">
+            <div class="card-ico">🌗</div>
+            <h3>Комфорт и прогресс</h3>
+            <p>Тёмная и светлая тема, статистика в боковой панели, сохранение прогресса и настройка скорости от 6 до 40 WPM.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section alt" id="modes">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Режимы</p>
+          <h2>Четыре способа тренировки</h2>
+          <p>Переключайтесь между приёмом, передачей и фразами — приложение подстраивает пул знаков и подсказки.</p>
+        </div>
+        <div class="mode-grid">
+          <article class="mode-card">
+            <span class="mode-num">РЕЖИМ 01</span>
+            <h3>Приём знака</h3>
+            <p>Слушаете один знак и вводите его. Подходит для старта и разогрева слуха.</p>
+            <ul>
+              <li>Очередь без повторов</li>
+              <li>Повтор звука по кнопке</li>
+              <li>Виртуальная клавиатура пунктуации</li>
+            </ul>
+          </article>
+          <article class="mode-card">
+            <span class="mode-num">РЕЖИМ 02</span>
+            <h3>Передача знака</h3>
+            <p>Передаёте знак прямым ключом. Оценка ритма и точности интервалов.</p>
+            <ul>
+              <li>Живой сайдтон</li>
+              <li>Разбор ритма</li>
+              <li>Без автозвука</li>
+            </ul>
+          </article>
+          <article class="mode-card">
+            <span class="mode-num">РЕЖИМ 03</span>
+            <h3>Приём фразы</h3>
+            <p>Слушаете фразу из QSO-сценария и вводите текст. Сравнение по словам и знакам.</p>
+            <ul>
+              <li>6 сценариев</li>
+              <li>Эталон и diff</li>
+              <li>Цель по фразам</li>
+            </ul>
+          </article>
+          <article class="mode-card">
+            <span class="mode-num">РЕЖИМ 04</span>
+            <h3>Передача фразы</h3>
+            <p>Передаёте целую фразу ключом. Приложение показывает живой текст и границы слов.</p>
+            <ul>
+              <li>Радиообмен целиком</li>
+              <li>Оценка ритма</li>
+              <li>Фразы из эфира</li>
+            </ul>
+          </article>
+        </div>
+        <figure class="wide-shot">
+          <img src="./mode4.png" width="1440" height="900" loading="lazy" alt="Режим передачи фразы в Morse Lab: живой текст и оценка ритма">
+          <figcaption>Передача фразы: живой текст, границы слов и итоговая оценка ритма.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section" id="course">
+      <div class="wrap split">
+        <div class="split-copy">
+          <p class="eyebrow">Обучение с нуля</p>
+          <h2>29 уроков, которые не перегружают</h2>
+          <p class="lead-sm">Каждый урок добавляет ровно 4 новых знака и перемешивает их с уже знакомым материалом. Внутри — знакомство, мнемоника, прослушивание и 12 заданий с проходным баллом 75%.</p>
+          <ul class="check-list">
+            <li>Старт с E и T — самых коротких сигналов.</li>
+            <li>Порядок: буквы → цифры → пунктуация → процедурные сигналы → Q-коды → сокращения.</li>
+            <li>Прогресс сохраняется, уроки открываются последовательно.</li>
+            <li>Слабые знаки возвращаются в тренировку, а не исчезают.</li>
+          </ul>
+          <a class="btn ghost" href="#download">Начать курс</a>
+        </div>
+        <figure class="split-shot">
+          <img src="./learn.png" width="1440" height="900" loading="lazy" alt="Курс обучения с нуля в Morse Lab: список уроков и новые знаки">
+          <figcaption>Курс с нуля: 29 уроков по 4 новых знака и наглядный прогресс.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section alt" id="reference">
+      <div class="wrap split reverse">
+        <div class="split-copy">
+          <p class="eyebrow">Латиница и кириллица</p>
+          <h2>Один код — две традиции</h2>
+          <p class="lead-sm">Переключатель «Код» в тренажёре меняет буквы между международной латиницей и русской кириллицей. В справочнике обе азбуки стоят рядом, а расхождения подсвечены.</p>
+          <ul class="check-list">
+            <li>19 строк соответствия знаков препинания.</li>
+            <li>5 жёлтых строк с несовпадениями ITU и русской традиции.</li>
+            <li>Виртуальная клавиатура: русская запятая принимается там, где звучит код точки.</li>
+            <li>Поиск по знакам, кодам и мнемоникам.</li>
+          </ul>
+        </div>
+        <figure class="split-shot">
+          <img src="./reference.png" width="1440" height="900" loading="lazy" alt="Справочник Morse Lab: латиница, кириллица, коды и мнемоники">
+          <figcaption>Справочник: латиница и кириллица, коды, мнемоники и пометки о расхождениях.</figcaption>
+        </figure>
+      </div>
+      <div class="wrap">
+        <figure class="wide-shot">
+          <img src="./punctuation-keyboard.png" width="1440" height="900" loading="lazy" alt="Виртуальная клавиатура знаков препинания в тренажёре Morse Lab">
+          <figcaption>Виртуальная клавиатура пунктуации: нужный знак можно выбрать мышью, а эквивалентные знаки двух традиций принимаются как правильные.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section" id="download">
+      <div class="wrap download-wrap">
+        <div class="download-box">
+          <div>
+            <p class="eyebrow">Скачать</p>
+            <h2>Morse Lab 1.0.0 для Windows</h2>
+            <p>Портативный EXE: распакуйте и запустите. Без установки, без интернета и без регистрации. Работает на Windows 10 и Windows 11 (x64).</p>
+            <div class="download-actions">
+              <a class="btn primary" href="https://github.com/agenticaijs/morse-lab/releases/latest" rel="noopener">Скачать с GitHub Releases</a>
+              <a class="btn ghost" href="https://github.com/agenticaijs/morse-lab" rel="noopener">Исходный код</a>
+            </div>
+            <p class="fineprint">Файл: <code>MorseLab-1.0.0.exe</code> · около 106 МБ · лицензия MIT. Если Windows покажет предупреждение SmartScreen, выберите «Подробнее» → «Выполнить в любом случае».</p>
+          </div>
+          <dl class="spec-list">
+            <div><dt>Платформа</dt><dd>Windows 10 / 11 x64</dd></div>
+            <div><dt>Установка</dt><dd>не требуется</dd></div>
+            <div><dt>Интернет</dt><dd>не нужен</dd></div>
+            <div><dt>Звук</dt><dd>Web Audio, сайдтон</dd></div>
+            <div><dt>Язык</dt><dd>русский интерфейс</dd></div>
+            <div><dt>Версия</dt><dd>1.0.0</dd></div>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <section class="section alt" id="faq">
+      <div class="wrap narrow">
+        <div class="section-head">
+          <p class="eyebrow">Вопросы</p>
+          <h2>Коротко о главном</h2>
+        </div>
+        <details class="faq-item" open>
+          <summary>Morse Lab бесплатный?</summary>
+          <p>Да. Приложение распространяется бесплатно как портативный EXE для Windows 10 и Windows 11. Установка не требуется.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Нужен ли интернет для занятий?</summary>
+          <p>Нет. Все уроки, звук, справочник и статистика работают офлайн. Интернет нужен только для скачивания новой версии.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Чем отличается латиница от кириллицы?</summary>
+          <p>Переключатель «Код» меняет отображение букв: международная латиница (ITU) или русская кириллица. Для знаков препинания тренажёр принимает эквивалентные символы, если один код Морзе в двух традициях означает разные знаки.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Сколько времени занимает курс с нуля?</summary>
+          <p>В курсе 29 уроков по 4 новых знака. Каждый урок занимает около 10–15 минут: знакомство, мнемоника, прослушивание и 12 заданий с проходным баллом 75%.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Можно ли заниматься без радиолюбительского опыта?</summary>
+          <p>Да. Курс начинается с самых простых сигналов E и T, постепенно добавляет буквы, цифры, пунктуацию, процедурные сигналы, Q-коды и служебные сокращения.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="brand-text"><b>Morse Lab</b><small>учим морзянку спокойно</small></span>
+      </div>
+      <p>© <span id="year">2026</span> Morse Lab. Сделано для радиолюбителей и всех, кто учит CW.</p>
+      <nav class="footer-links" aria-label="Ссылки в подвале">
+        <a href="https://github.com/agenticaijs/morse-lab" rel="noopener">GitHub</a>
+        <a href="https://github.com/agenticaijs/morse-lab/releases" rel="noopener">Releases</a>
+        <a href="#top">Наверх</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="./site.js" defer></script>
+</body>
+</html>

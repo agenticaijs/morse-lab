@@ -340,49 +340,30 @@
     }
   ];
 
-  /* ---------------- Программа обучения (не более 4 новых знаков) ---------------- */
-  const lessonPlan = [
-    ['E', 'T'],
-    ['A', 'N'],
-    ['I', 'M'],
-    ['S', 'O'],
-    ['R', 'D'],
-    ['U', 'K'],
-    ['G', 'W'],
-    ['P', 'L'],
-    ['V', 'Z'],
-    ['B', 'H'],
-    ['C', 'J'],
-    ['F', 'Q'],
-    ['Y', 'X'],
-    ['CH', 'SH'],
-    ['YU', 'YA'],
-    ['EH', 'HARD'],
-    ['1', '2', '3', '4'],
-    ['5', '6', '7', '8'],
-    ['9', '0'],
-    ['.', ',', '?', '!'],
-    [':', ';', '/', '='],
-    ['-', "'", '"', '@'],
-    ['(', ')', '_', '+'],
-    ['$', '&'],
-    ['AR', 'SK', 'BT'],
-    ['KN', 'AS', 'HH', 'SOS'],
-    ['CL'],
-    ['QRL', 'QRM', 'QRN', 'QRS'],
-    ['QRQ', 'QRT', 'QRX', 'QRZ'],
-    ['QSB', 'QSL', 'QSY', 'QTH'],
-    ['QRO', 'QRP', 'QTR'],
-    ['CQ', 'DE', 'PSE'],
-    ['TNX', 'TU', 'RPT', 'AGN'],
-    ['ES', 'FB', 'CUL', '73'],
-    ['88', 'WX', 'NAME', 'OP'],
-    ['ANT', 'BK', 'GM', 'GA'],
-    ['GE', 'DR', 'FER', 'UR'],
-    ['RST', 'HW', 'CPY', 'CUAGN'],
-    ['HPE', 'OM', 'YL', 'XYL'],
-    ['PWR', 'RIG']
+  /* ---------------- Программа обучения (по 4 новых знака) ----------------
+     Порядок знаков задаётся одним списком и нарезается по 4 знака на урок.
+     116 знаков дают ровно 29 уроков по 4 новых знака. */
+  const courseOrder = [
+    /* Буквы */
+    'E', 'T', 'A', 'N', 'I', 'M', 'S', 'O', 'R', 'D', 'U', 'K', 'G', 'W', 'P', 'L',
+    'V', 'Z', 'B', 'H', 'C', 'J', 'F', 'Q', 'Y', 'X', 'CH', 'SH', 'YU', 'YA', 'EH', 'HARD',
+    /* Цифры */
+    '1', '2', '3', '4', '5', '6', '7', '8', '9', '0',
+    /* Знаки препинания */
+    '.', ',', '?', '!', ':', ';', '/', '=', '-', "'", '"', '@', '(', ')', '_', '+', '$', '&',
+    /* Процедурные сигналы */
+    'AR', 'SK', 'BT', 'KN', 'AS', 'HH', 'SOS', 'CL',
+    /* Q-коды */
+    'QRL', 'QRM', 'QRN', 'QRS', 'QRQ', 'QRT', 'QRX', 'QRZ', 'QSB', 'QSL', 'QSY', 'QTH', 'QRO', 'QRP', 'QTR',
+    /* Служебные сокращения */
+    'CQ', 'DE', 'PSE', 'TNX', 'TU', 'RPT', 'AGN', 'ES', 'FB', 'CUL', '73', '88', 'WX', 'NAME', 'OP',
+    'ANT', 'BK', 'GM', 'GA', 'GE', 'DR', 'FER', 'UR', 'RST', 'HW', 'CPY', 'CUAGN', 'HPE', 'OM', 'YL',
+    'XYL', 'PWR', 'RIG'
   ];
+  const lessonPlan = [];
+  for (let i = 0; i < courseOrder.length; i += 4) {
+    lessonPlan.push(courseOrder.slice(i, i + 4));
+  }
 
   /* Быстрый доступ id -> запись */
   const all = [];
@@ -416,7 +397,8 @@
     punctuation: 'Знаки препинания',
     prosigns: 'Процедурные сигналы',
     qcodes: 'Q-коды',
-    abbreviations: 'Служебные сокращения'
+    abbreviations: 'Служебные сокращения',
+    mixed: 'Смешанный блок'
   };
 
   const listsByCategory = {
@@ -426,21 +408,12 @@
 
   const lessons = [];
   lessonPlan.forEach(function (ids, index) {
-    let stage = 'letters';
-    let entries = null;
-    Object.keys(listsByCategory).some(function (cat) {
-      const list = listsByCategory[cat];
-      const found = ids.map(function (id) {
-        return list.filter(function (e) { return e.id === id; })[0];
-      });
-      if (found.every(Boolean)) {
-        stage = cat;
-        entries = found;
-        return true;
-      }
-      return false;
-    });
-    if (!entries) entries = ids.map(function (id) { return byId[id]; }).filter(Boolean);
+    const entries = ids.map(function (id) {
+      return byId[id] || all.filter(function (e) { return e.id === id; })[0];
+    }).filter(Boolean);
+    const cats = {};
+    entries.forEach(function (e) { cats[e.category] = true; });
+    const stage = Object.keys(cats).length === 1 ? entries[0].category : 'mixed';
     lessons.push({
       id: 'l' + (index + 1),
       index: index,

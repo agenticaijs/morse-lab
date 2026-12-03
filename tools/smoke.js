@@ -146,6 +146,7 @@ app.whenReady().then(async function () {
     return {
       lessons: D.lessons.length,
       maxNew: Math.max.apply(null, D.lessons.map(function (l) { return l.newEntries.length; })),
+      minNew: Math.min.apply(null, D.lessons.map(function (l) { return l.newEntries.length; })),
       first: D.lessons[0].newEntries.map(function (e) { return e.latin || e.id; }),
       totalCourse: ids.length,
       uniqueCourse: new Set(ids).size,
@@ -161,9 +162,9 @@ app.whenReady().then(async function () {
       sosParts: D.partsOf(D.entryFor('SOS'))
     };
   })()`);
-  check('уроков 40', data.lessons === 40, data.lessons);
-  check('не более 4 новых знаков в уроке', data.maxNew <= 4, data.maxNew);
-  check('старт с E и T', data.first.join(',') === 'E,T', data.first);
+  check('уроков 29', data.lessons === 29, data.lessons);
+  check('ровно по 4 новых знака в уроке', data.maxNew === 4 && data.minNew === 4, { min: data.minNew, max: data.maxNew });
+  check('старт с E, T, A, N', data.first.join(',') === 'E,T,A,N', data.first);
   check('в курсе нет дублей', data.totalCourse === data.uniqueCourse, data);
   check('9 процедурных сигналов', data.prosigns === 9, data.prosigns);
   check('QTH передаётся по буквам', data.qthParts.join('|') === '--.-|-|....' && data.qth === '--.--....', { parts: data.qthParts, code: data.qth });
@@ -182,10 +183,10 @@ app.whenReady().then(async function () {
     errors: window.__morseErrors || []
   })`);
   check('4 карточки режимов', boot.modes === 4, boot.modes);
-  check('пул по умолчанию 42 знака', /42/.test(boot.pool), boot.pool);
+  check('пул по умолчанию 36 знаков (латиница + цифры)', /36/.test(boot.pool), boot.pool);
   check('режим 1 отрисован', /Приём/.test(boot.h2), boot.h2);
   check('статистика перенесена в левую панель', boot.statsInSidebar, boot.statsInSidebar);
-  check('очередь сессии без повторов', boot.queueLen === 42 && boot.queueUnique === boot.queueLen, { len: boot.queueLen, unique: boot.queueUnique });
+  check('очередь сессии без повторов', boot.queueLen === 36 && boot.queueUnique === boot.queueLen, { len: boot.queueLen, unique: boot.queueUnique });
   check('режимы 1–2: цель ответов скрыта', boot.goalHidden, boot.goalHidden);
   await shot('01-trainer.png');
 
@@ -237,7 +238,7 @@ app.whenReady().then(async function () {
     const st = AppCtx.getState();
     return { len: st.queue.length, idx: st.queue.indexOf(st.question.entry) };
   })()`);
-  check('приём: ошибочный знак возвращён в очередь', a1queue.len === 41 && a1queue.idx >= 1, a1queue);
+  check('приём: ошибочный знак возвращён в очередь', a1queue.len === 35 && a1queue.idx >= 1, a1queue);
 
   /* -------------------- 2b. Завершение очереди -------------------- */
   await js(`(function () {
@@ -455,9 +456,10 @@ app.whenReady().then(async function () {
     total: document.querySelector('#learnedTotal').textContent,
     locked: document.querySelectorAll('.lesson-btn.locked').length
   })`);
-  check('курс: 40 уроков и 2 новые карточки', learn.lessons === 40 && learn.cards === 2, learn);
-  check('курс: первый урок E/T', learn.symbols[0] === 'E T', learn.symbols);
-  check('курс: остальные уроки закрыты', learn.locked === 39, learn.locked);
+  check('курс: 29 уроков и 4 новые карточки', learn.lessons === 29 && learn.cards === 4, learn);
+  check('курс: первый урок E/T/A/N', learn.symbols[0] === 'E T A N', learn.symbols);
+  check('курс: остальные уроки закрыты', learn.locked === 28, learn.locked);
+  await shot('05-learn.png');
 
   await js(`AppCtx.$('#lessonBody [data-act="startDrill"]').click(); true`);
   await wait(700);
@@ -495,13 +497,13 @@ app.whenReady().then(async function () {
   check('курс: тренировка завершена', learnResult.phase === 'result', learnResult);
   check('курс: урок 1 засчитан', learnResult.completed && learnResult.score >= 75, learnResult);
   check('курс: урок 2 открыт', !learnResult.lesson2locked, learnResult);
-  check('курс: прогресс в сайдбаре обновлён', learnResult.learned === '2', learnResult.learned);
+  check('курс: прогресс в сайдбаре обновлён', learnResult.learned === '4', learnResult.learned);
   await shot('06-learn-result.png');
 
   await js(`AppCtx.$('#lessonBody [data-act="nextLesson"]').click(); true`);
   await wait(600);
   const lesson2 = await js(`({ title: document.querySelector('#lessonBody h2').textContent, cards: document.querySelectorAll('.new-symbol').length })`);
-  check('курс: переход к уроку 2', /Урок 2/.test(lesson2.title) && lesson2.cards === 2, lesson2);
+  check('курс: переход к уроку 2', /Урок 2/.test(lesson2.title) && lesson2.cards === 4, lesson2);
 
   /* -------------------- 8. Справочник -------------------- */
   await js(`window.morseAPI.openReference(); true`);
@@ -568,6 +570,82 @@ app.whenReady().then(async function () {
   check('пунктуация: 5 несовпадений подсвечены', punct.mismatch === 5, punct.mismatch);
   check('пунктуация: колонки латиница/кириллица', punct.headers.length === 5 && /Латиница/.test(punct.headers[0]) && /Кириллица/.test(punct.headers[1]), punct.headers);
   check('пунктуация: пояснение о жёлтых строках', punct.warn, punct.warn);
+  await shot('07b-punctuation.png', ref);
+
+  /* -------------------- 9b. Язык кода и клавиатура пунктуации -------------------- */
+  const langInfo = await js(`(function () {
+    AppCtx.setAlphabet('cyr');
+    const D = window.MORSE_DATA;
+    const a = D.letters.filter(function (e) { return e.id === 'A'; })[0];
+    const stored = JSON.parse(localStorage.getItem('morseLab.settings.v1') || '{}');
+    return {
+      on: document.querySelector('#langSwitch [data-lang="cyr"]').classList.contains('on'),
+      latinOn: document.querySelector('#langSwitch [data-lang="latin"]').classList.contains('on'),
+      stored: stored.alphabet,
+      label: AppCtx.compactLabel(a)
+    };
+  })()`);
+  check('язык: переключатель на кириллицу', langInfo.on && !langInfo.latinOn && langInfo.stored === 'cyr' && langInfo.label === 'А', langInfo);
+
+  const punctEq = await js(`(function () {
+    const D = window.MORSE_DATA;
+    const period = D.entryFor('.', 'punctuation');
+    const comma = D.entryFor(',', 'punctuation');
+    return {
+      periodDot: AppCtx.isCorrectEntry(period, '.'),
+      periodComma: AppCtx.isCorrectEntry(period, ','),
+      commaBang: AppCtx.isCorrectEntry(comma, '!'),
+      wrong: AppCtx.isCorrectEntry(period, 'X')
+    };
+  })()`);
+  check('пунктуация: русская запятая принимается для точки', punctEq.periodDot && punctEq.periodComma, punctEq);
+  check('пунктуация: восклицание принимается для запятой', punctEq.commaBang, punctEq);
+  check('пунктуация: посторонний знак отклонён', !punctEq.wrong, punctEq);
+
+  await js(`(function () {
+    const s = AppCtx.settings;
+    s.categories = { letters: false, digits: false, punctuation: true, prosigns: false, qcodes: false, abbreviations: false };
+    s.selected.punctuation = [];
+    AppCtx.saveSettings();
+    AppCtx.setMode(1);
+    return true;
+  })()`);
+  await wait(800);
+  const pkInfo = await js(`(function () {
+    const kb = document.querySelector('#punctKeyboard');
+    const keys = kb ? kb.querySelectorAll('.pk-key').length : 0;
+    const alt = kb ? kb.querySelectorAll('.pk-key.alt').length : 0;
+    const btn = kb && kb.querySelector('.pk-key');
+    let filled = '';
+    let picked = '';
+    if (btn) {
+      picked = btn.dataset.punct;
+      btn.click();
+      filled = document.querySelector('#answerInput').value;
+    }
+    return {
+      visible: !!kb && !kb.hidden,
+      keys: keys,
+      alt: alt,
+      filled: filled,
+      picked: picked,
+      question: AppCtx.getState().question && AppCtx.getState().question.entry.category
+    };
+  })()`);
+  check('пунктуация: виртуальная клавиатура показана', pkInfo.visible && pkInfo.question === 'punctuation' && pkInfo.keys === 18, pkInfo);
+  check('пунктуация: клавиша подставляет знак', !!pkInfo.picked && pkInfo.filled === pkInfo.picked, pkInfo);
+  await shot('10-punctuation-keyboard.png');
+
+  await js(`(function () {
+    const s = AppCtx.settings;
+    s.categories = { letters: true, digits: true, punctuation: false, prosigns: false, qcodes: false, abbreviations: false };
+    s.selected.punctuation = [];
+    AppCtx.setAlphabet('latin');
+    AppCtx.saveSettings();
+    AppCtx.setMode(1);
+    return true;
+  })()`);
+  await wait(800);
 
   await js(`AppCtx.setMode(1); AppCtx.setView('trainer'); true`);
   await wait(800);
