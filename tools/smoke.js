@@ -679,6 +679,7 @@ app.whenReady().then(async function () {
       poolBang: pool['!'],
       poolOpen: pool['('],
       audioBang: AppCtx.audio._tokensForEntry(bang, AppCtx.audioSettings())[0].codes.join(''),
+      audioTextBang: AppCtx.audio._tokensForText('!', AppCtx.audioSettings())[0].codes.join(''),
       periodDot: AppCtx.isCorrectEntry(period, '.'),
       periodComma: AppCtx.isCorrectEntry(period, ','),
       commaDot: AppCtx.isCorrectEntry(comma, '.'),
@@ -692,7 +693,8 @@ app.whenReady().then(async function () {
     punctCyr.periodCode === '......' && punctCyr.commaCode === '.-.-.-' && punctCyr.bangCode === '--..--', punctCyr);
   check('пунктуация: пул и озвучка в кириллице берут русские коды',
     punctCyr.poolPeriod === '......' && punctCyr.poolComma === '.-.-.-' &&
-    punctCyr.poolBang === '--..--' && punctCyr.poolOpen === '-.--.-' && punctCyr.audioBang === '--..--', punctCyr);
+    punctCyr.poolBang === '--..--' && punctCyr.poolOpen === '-.--.-' &&
+    punctCyr.audioBang === '--..--' && punctCyr.audioTextBang === '--..--', punctCyr);
   check('пунктуация: в кириллице скобки с одним кодом',
     punctCyr.openCode === '-.--.-' && punctCyr.closeCode === '-.--.-', punctCyr);
   check('пунктуация: русская точка не принимает запятую',

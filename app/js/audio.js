@@ -136,8 +136,9 @@
       return { elements: elements, total: time, timing: t };
     }
 
-    _tokensForText(text) {
+    _tokensForText(text, settings) {
       const data = D();
+      const alphabet = settings && settings.alphabet;
       const prosignIds = {};
       data.prosigns.forEach(function (p) { prosignIds[p.id] = p; });
       const upper = String(text || '').toUpperCase();
@@ -155,7 +156,10 @@
         word.split('').forEach(function (ch) {
           let e = data.byId[ch];
           if (!e && ch === 'Ё') e = data.byId['Е'];
-          if (e && e.code) codes.push(e.code);
+          if (e) {
+            const code = data.codeOf(e, alphabet);
+            if (code) codes.push(code);
+          }
         });
         return { codes: codes, prosign: false, text: word };
       });
@@ -181,7 +185,7 @@
     }
 
     async playTextRepeated(text, settings, repeats) {
-      const base = this._tokensForText(text);
+      const base = this._tokensForText(text, settings);
       if (!base.length) return { stopped: true, total: 0 };
       const tokens = [];
       const n = Math.max(1, Number(repeats) || 1);
@@ -192,7 +196,7 @@
     }
 
     async playText(text, settings, options) {
-      return this.playTokens(this._tokensForText(text), settings, options);
+      return this.playTokens(this._tokensForText(text, settings), settings, options);
     }
 
     async playCode(code, settings, options) {
