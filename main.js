@@ -79,23 +79,36 @@ function createMainWindow() {
 
 function openReferenceWindow() {
   if (refWindow && !refWindow.isDestroyed()) {
-    refWindow.focus();
-    return;
+    try {
+      if (refWindow.isMinimized()) refWindow.restore();
+      if (!refWindow.isVisible()) refWindow.show();
+      refWindow.moveTop();
+      refWindow.focus();
+      return;
+    } catch (e) {
+      // Если окно уже закрывается — создадим новое ниже.
+      try { refWindow.destroy(); } catch (err) {}
+      refWindow = null;
+    }
   }
-  refWindow = new BrowserWindow(windowOptions({
+  const win = new BrowserWindow(windowOptions({
     width: Math.min(1220, screen.getPrimaryDisplay().workAreaSize.width - 48),
     height: Math.min(880, screen.getPrimaryDisplay().workAreaSize.height - 48),
     minWidth: 900,
     minHeight: 600,
-    parent: mainWindow || undefined,
     title: 'Morse Lab — справочник'
   }));
-  hardenWindow(refWindow);
-  refWindow.loadFile(path.join(__dirname, 'app', 'reference.html'));
-  refWindow.once('ready-to-show', function () {
-    refWindow.show();
+  refWindow = win;
+  hardenWindow(win);
+  win.loadFile(path.join(__dirname, 'app', 'reference.html')).catch(function () {
+    if (!win.isDestroyed()) win.close();
   });
-  refWindow.on('closed', function () { refWindow = null; });
+  win.once('ready-to-show', function () {
+    if (!win.isDestroyed()) win.show();
+  });
+  win.on('closed', function () {
+    if (refWindow === win) refWindow = null;
+  });
 }
 
 ipcMain.handle('open-reference', function () {

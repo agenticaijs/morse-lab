@@ -55,7 +55,7 @@
   }
 
   function loadSettings() {
-    const out = { wpm: 18, effWpm: 18, farnsworth: false, tone: 700, volume: 0.6 };
+    const out = { wpm: 18, effWpm: 18, farnsworth: false, tone: 700, volume: 0.6, alphabet: 'latin' };
     try {
       const saved = JSON.parse(localStorage.getItem('morseLab.settings.v1') || 'null');
       if (saved) {
@@ -64,6 +64,7 @@
         if (saved.volume != null) out.volume = saved.volume;
         out.farnsworth = !!saved.farnsworth;
         if (saved.farnsworth && saved.effWpm) out.effWpm = saved.effWpm;
+        out.alphabet = saved.alphabet === 'cyr' ? 'cyr' : 'latin';
       }
     } catch (e) {}
     return out;
@@ -75,7 +76,8 @@
       wpm: settings.wpm,
       effWpm: settings.farnsworth ? Math.min(settings.wpm, settings.effWpm) : settings.wpm,
       tone: settings.tone,
-      volume: settings.volume
+      volume: settings.volume,
+      alphabet: settings.alphabet
     };
   };
 

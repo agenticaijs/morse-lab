@@ -72,21 +72,12 @@
 
   function lessonSymbolsLine(lesson) {
     return lesson.newEntries.map(function (e) {
-      if (e.category === 'letters') {
-        if (AppCtx.settings.alphabet === 'cyr') return e.cyr || e.latin;
-        return e.latin || e.cyr;
-      }
-      return e.label || e.id;
+      return D.labelOf(e, AppCtx.settings.alphabet) || e.label || e.id;
     }).join(' ');
   }
 
   function symbolLabel(entry) {
-    if (entry.category === 'letters') {
-      if (AppCtx.settings.alphabet === 'cyr') return entry.cyr || entry.latin;
-      if (AppCtx.settings.alphabet === 'latin') return entry.latin || entry.cyr;
-      return [entry.latin, entry.cyr].filter(Boolean).join(' / ');
-    }
-    return entry.label || entry.id;
+    return D.labelOf(entry, AppCtx.settings.alphabet) || entry.label || entry.id;
   }
 
   function symbolSub(entry) {
@@ -99,7 +90,9 @@
     if (entry.category === 'qcodes') return entry.qDesc || (entry.question && entry.question !== '—' ? entry.question : 'Q-код');
     if (entry.category === 'prosigns') return 'процедурный сигнал · слитно';
     if (entry.category === 'abbreviations') return 'сокращение · по буквам';
-    if (entry.category === 'punctuation') return entry.name || 'знак препинания';
+    if (entry.category === 'punctuation') {
+      return (AppCtx.settings.alphabet === 'cyr' ? 'русская традиция · ' : '') + (entry.name || 'знак препинания');
+    }
     return '';
   }
 
@@ -334,7 +327,7 @@
           '<button class="ns-play" data-play="' + i + '" title="Прослушать">▶</button>' +
           '<div class="ns-label">' + AppCtx.escapeHtml(symbolLabel(e)) + '</div>' +
           '<div class="ns-alt">' + AppCtx.escapeHtml(symbolSub(e)) + '</div>' +
-          '<div class="ns-code">' + AppCtx.codeHtml(D.codeOf(e), 'lg accent') + '</div>' +
+          '<div class="ns-code" data-code="' + AppCtx.escapeHtml(D.codeOf(e, AppCtx.settings.alphabet)) + '">' + AppCtx.codeHtml(D.codeOf(e, AppCtx.settings.alphabet), 'lg accent') + '</div>' +
           '<div class="ns-mnem">' + AppCtx.escapeHtml(symbolMnem(e)) + '</div>' +
           '</div>';
       }).join('') +
@@ -435,7 +428,7 @@
 
     const hint = $('#learnHint');
     if (hint && AppCtx.settings.hintCode) {
-      hint.innerHTML = AppCtx.codeHtml(D.codeOf(entry), 'accent');
+      hint.innerHTML = AppCtx.codeHtml(D.codeOf(entry, AppCtx.settings.alphabet), 'accent');
     }
 
     const form = $('#learnForm');
@@ -459,7 +452,7 @@
     input.classList.add(ok ? 'ok' : 'err');
 
     const fb = $('#learnFeedback');
-    const detail = '<b>' + AppCtx.escapeHtml(symbolLabel(entry)) + '</b> · ' + AppCtx.codeHtml(D.codeOf(entry), 'accent') +
+    const detail = '<b>' + AppCtx.escapeHtml(symbolLabel(entry)) + '</b> · ' + AppCtx.codeHtml(D.codeOf(entry, AppCtx.settings.alphabet), 'accent') +
       (symbolMnem(entry) ? ' · ' + AppCtx.escapeHtml(symbolMnem(entry)) : '');
     if (fb) {
       fb.className = 'feedback show ' + (ok ? 'ok' : 'err');

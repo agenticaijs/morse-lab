@@ -168,7 +168,8 @@
       wpm: settings.wpm,
       effWpm: effectiveWpm(),
       tone: settings.tone,
-      volume: settings.volume
+      volume: settings.volume,
+      alphabet: settings.alphabet
     };
   }
 
@@ -177,6 +178,10 @@
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function codeOf(entry) {
+    return D.codeOf(entry, settings.alphabet);
   }
 
   function codeHtml(code, cls) {
@@ -193,22 +198,12 @@
 
   function displayLabel(entry) {
     if (!entry) return '?';
-    if (entry.category === 'letters') {
-      if (settings.alphabet === 'latin') return entry.latin || entry.cyr;
-      if (settings.alphabet === 'cyr') return entry.cyr || entry.latin;
-      if (entry.latin && entry.cyr) return entry.latin + ' / ' + entry.cyr;
-      return entry.latin || entry.cyr;
-    }
-    return entry.label || entry.id;
+    return D.labelOf(entry, settings.alphabet) || '?';
   }
 
   function compactLabel(entry) {
     if (!entry) return '?';
-    if (entry.category === 'letters') {
-      if (settings.alphabet === 'cyr') return entry.cyr || entry.latin;
-      return entry.latin || entry.cyr;
-    }
-    return entry.label || entry.id;
+    return D.labelOf(entry, settings.alphabet) || '?';
   }
 
   function entryTitle(entry) {
@@ -237,7 +232,10 @@
     if (entry.category === 'abbreviations') return entry.meaning || '';
     if (entry.category === 'prosigns') return entry.meaning || '';
     if (entry.category === 'letters') return entry.mnemRu || '';
-    if (entry.category === 'punctuation') return [entry.mnemRu, entry.note].filter(Boolean).join(' · ');
+    if (entry.category === 'punctuation') {
+      const note = settings.alphabet === 'cyr' ? entry.cyrNote : entry.note;
+      return [entry.mnemRu, note].filter(Boolean).join(' · ');
+    }
     return entry.mnemRu || '';
   }
 
@@ -267,9 +265,9 @@
     if (entry.category !== 'punctuation') return false;
     // Один код Морзе может обозначать разные знаки в ITU и русской традиции:
     // например, «точка» (ITU) и «запятая» (рус.) передаются как .-.-.-
-    const targetCode = D.codeOf(entry);
+    const targetCode = codeOf(entry);
     return (D.punctuationPairs || []).some(function (p) {
-      const code = p.latinCode || p.cyrCode;
+      const code = settings.alphabet === 'cyr' ? p.cyrCode : p.latinCode;
       if (!code || code !== targetCode) return false;
       return [p.latin, p.cyr].some(function (sym) {
         return sym && String(sym).toUpperCase().trim() === val;
@@ -378,11 +376,11 @@
   }
 
   /* ---- Виртуальная клавиатура знаков препинания ---- */
-  function punctKeyMarkup(sym, name, alt, code) {
-    return '<button type="button" class="pk-key' + (alt ? ' alt' : '') + '" data-punct="' + escapeHtml(sym) + '"' +
+  function punctKeyMarkup(sym, name, altLabel, code) {
+    return '<button type="button" class="pk-key' + (altLabel ? ' alt' : '') + '" data-punct="' + escapeHtml(sym) + '"' +
       ' title="' + escapeHtml((name || sym) + ' · код ' + codeText(code)) + '">' +
       '<span class="pk-sym">' + escapeHtml(sym) + '</span>' +
-      '<span class="pk-name">' + escapeHtml(alt ? 'рус.' : (name || '')) + '</span>' +
+      '<span class="pk-name">' + escapeHtml(altLabel || name || '') + '</span>' +
       '</button>';
   }
 
@@ -393,20 +391,24 @@
     const codes = {};
     const seen = {};
     entries.forEach(function (e) {
-      codes[D.codeOf(e)] = true;
-      seen[e.label || e.id] = true;
+      codes[codeOf(e)] = true;
+      seen[D.labelOf(e, settings.alphabet) || e.id] = true;
     });
     const keys = entries.map(function (e) {
-      return punctKeyMarkup(e.label || e.id, e.name, false, D.codeOf(e));
+      return punctKeyMarkup(D.labelOf(e, settings.alphabet) || e.id, e.name, '', codeOf(e));
     });
+    const altLabel = settings.alphabet === 'cyr' ? 'лат.' : 'рус.';
     (D.punctuationPairs || []).forEach(function (p) {
-      const code = p.latinCode || p.cyrCode;
+      const code = settings.alphabet === 'cyr' ? (p.cyrCode || p.latinCode) : (p.latinCode || p.cyrCode);
       if (!code || !codes[code]) return;
-      [[p.latin, p.latinName], [p.cyr, p.cyrName]].forEach(function (pair) {
+      const candidates = settings.alphabet === 'cyr'
+        ? [[p.latin, p.latinName]]
+        : [[p.cyr, p.cyrName]];
+      candidates.forEach(function (pair) {
         const sym = pair[0];
         if (!sym || seen[sym]) return;
         seen[sym] = true;
-        keys.push(punctKeyMarkup(sym, pair[1], true, code));
+        keys.push(punctKeyMarkup(sym, pair[1], altLabel, code));
       });
     });
     return '<div class="punct-keyboard" id="punctKeyboard" hidden>' +
@@ -669,6 +671,9 @@
     saveSettings();
     paintLangSwitch();
     renderSettings();
+    if (window.MorseLearn && state.view === 'learn') {
+      window.MorseLearn.open();
+    }
     if (state.mode === 1 || state.mode === 2) {
       state.session = freshSession();
       state.queue = null;
@@ -780,7 +785,7 @@
     if (state.mode === 2) {
       const entry = state.question && state.question.entry;
       if (!entry) return;
-      const targetCode = D.codeOf(entry);
+      const targetCode = codeOf(entry);
       const userCode = decoded.codes.join('');
       const ok = userCode === targetCode;
       if (ok) markMastered(entry);
@@ -1230,7 +1235,7 @@
           : (e.label || e.id);
         return '<button class="pick' + (picks[cat].indexOf(e.id) !== -1 ? ' on' : '') + '" data-pick-id="' + e.id + '">' +
           '<span class="p-label">' + escapeHtml(lbl) + '</span>' +
-          '<span class="p-code">' + escapeHtml(codeText(D.codeOf(e))) + '</span>' +
+          '<span class="p-code">' + escapeHtml(codeText(codeOf(e))) + '</span>' +
           '</button>';
       }).join('');
       const tabs = cats.map(function (c) {
@@ -1447,7 +1452,7 @@
     if (!hint) return;
     if (!state.question) { hint.innerHTML = ''; return; }
     if (settings.hintCode) {
-      hint.innerHTML = codeHtml(D.codeOf(state.question.entry), 'accent');
+      hint.innerHTML = codeHtml(codeOf(state.question.entry), 'accent');
     } else {
       hint.innerHTML = '';
     }
@@ -1509,7 +1514,7 @@
 
     const detail = '<b>' + escapeHtml(displayLabel(entry)) + '</b>' +
       (entry.category === 'letters' ? ' <span class="muted">(' + escapeHtml(entryTitle(entry)) + ')</span>' : '') +
-      ' · ' + codeHtml(D.codeOf(entry), 'accent');
+      ' · ' + codeHtml(codeOf(entry), 'accent');
     const altNote = (ok && entry.category === 'punctuation' &&
       String(value).trim() !== (entry.label || entry.id))
       ? '<br><span class="muted">Этот знак использует тот же код Морзе — ответ принят.</span>'
@@ -1635,7 +1640,7 @@
     const codeEl = $('#targetCode');
     if (codeEl) {
       if (settings.hintCode) {
-        codeEl.innerHTML = codeHtml(D.codeOf(entry), 'lg accent');
+        codeEl.innerHTML = codeHtml(codeOf(entry), 'lg accent');
       } else {
         codeEl.innerHTML = '<span class="target-note">Код скрыт — передайте знак по памяти</span>';
       }

@@ -107,7 +107,20 @@ function createMain() {
 }
 
 function createReference() {
-  if (ref && !ref.isDestroyed()) { ref.focus(); return ref; }
+  // Повторяем поведение main.js: свёрнутое или скрытое окно нужно
+  // развернуть/показать, а не просто попытаться сфокусировать.
+  if (ref && !ref.isDestroyed()) {
+    try {
+      if (ref.isMinimized()) ref.restore();
+      if (!ref.isVisible()) ref.show();
+      ref.moveTop();
+      ref.focus();
+      return ref;
+    } catch (e) {
+      try { ref.destroy(); } catch (err) {}
+      ref = null;
+    }
+  }
   ref = new BrowserWindow(options({
     width: 1220, height: 880, minWidth: 900, minHeight: 600, title: 'Morse Lab — справочник'
   }));
@@ -521,6 +534,34 @@ app.whenReady().then(async function () {
   check('справочник: 9 вкладок', refInfo.tabs === 9, refInfo.tabs);
   check('справочник: таблицы отрисованы', refInfo.rows > 100, refInfo.rows);
 
+  /* Повторное открытие: окно могли свернуть или спрятать. */
+  ref.minimize();
+  await wait(400);
+  const refMinBefore = ref.isMinimized();
+  await js(`window.morseAPI.openReference(); true`);
+  await wait(500);
+  check('справочник: повторный клик разворачивает свёрнутое окно',
+    refMinBefore && !ref.isMinimized() && ref.isVisible(), { minimizedBefore: refMinBefore, minimized: ref.isMinimized(), visible: ref.isVisible() });
+
+  ref.hide();
+  await wait(300);
+  await js(`window.morseAPI.openReference(); true`);
+  await wait(500);
+  check('справочник: повторный клик показывает скрытое окно',
+    ref.isVisible(), { visible: ref.isVisible() });
+
+  const refId = ref.id;
+  await js(`window.morseAPI.openReference(); true`);
+  await wait(250);
+  await js(`window.morseAPI.openReference(); true`);
+  await wait(250);
+  await js(`window.morseAPI.openReference(); true`);
+  await wait(500);
+  check('справочник: несколько кликов не создают дубликатов',
+    ref && !ref.isDestroyed() && ref.id === refId && ref.isVisible() &&
+    BrowserWindow.getAllWindows().length === 2,
+    { id: ref.id, expected: refId, windows: BrowserWindow.getAllWindows().length });
+
   await ref.webContents.executeJavaScript(`(function () {
     const s = document.querySelector('#refSearch');
     s.value = 'QTH';
@@ -582,12 +623,88 @@ app.whenReady().then(async function () {
       on: document.querySelector('#langSwitch [data-lang="cyr"]').classList.contains('on'),
       latinOn: document.querySelector('#langSwitch [data-lang="latin"]').classList.contains('on'),
       stored: stored.alphabet,
-      label: AppCtx.compactLabel(a)
+      label: AppCtx.compactLabel(a),
+      keyerLetter: window.MorseKeyer.labelOf(D.entryFor('C', 'letters'))
     };
   })()`);
   check('язык: переключатель на кириллицу', langInfo.on && !langInfo.latinOn && langInfo.stored === 'cyr' && langInfo.label === 'А', langInfo);
+  check('язык: ручная передача фраз остаётся в латинице', langInfo.keyerLetter === 'C', langInfo);
 
-  const punctEq = await js(`(function () {
+  const courseCyr = await js(`(function () {
+    const st = MorseLearn._debugState();
+    const prog = MorseLearn._debugProgress();
+    const prevIndex = st.index;
+    const prevUnlock = prog.unlockAll;
+    prog.unlockAll = true;
+    MorseLearn.open();
+    const out = {};
+    [10, 11].forEach(function (i) {
+      const btn = document.querySelector('.lesson-btn[data-lesson="' + i + '"]');
+      if (btn) btn.click();
+      out[i] = {
+        labels: Array.prototype.map.call(document.querySelectorAll('.new-symbol .ns-label'), function (e) { return e.textContent; }),
+        codes: Array.prototype.map.call(document.querySelectorAll('.new-symbol .ns-code'), function (e) { return e.dataset.code; })
+      };
+    });
+    st.index = prevIndex;
+    prog.unlockAll = prevUnlock;
+    MorseLearn.open();
+    return out;
+  })()`);
+  check('курс: в кириллице точка и запятая с русскими кодами',
+    courseCyr['10'].codes[2] === '......' && courseCyr['10'].codes[3] === '.-.-.-', courseCyr['10']);
+  check('курс: в кириллице восклицание с русским кодом',
+    courseCyr['11'].labels[1] === '!' && courseCyr['11'].codes[1] === '--..--', courseCyr['11']);
+
+  const punctCyr = await js(`(function () {
+    const D = window.MORSE_DATA;
+    const period = D.entryFor('.', 'punctuation');
+    const comma = D.entryFor(',', 'punctuation');
+    const bang = D.entryFor('!', 'punctuation');
+    const open = D.entryFor('(', 'punctuation');
+    const close = D.entryFor(')', 'punctuation');
+    const pool = {};
+    AppCtx.poolForCategory('punctuation').forEach(function (e) {
+      pool[e.id] = D.codeOf(e, 'cyr');
+    });
+    return {
+      periodCode: D.codeOf(period, 'cyr'),
+      commaCode: D.codeOf(comma, 'cyr'),
+      bangCode: D.codeOf(bang, 'cyr'),
+      openCode: D.codeOf(open, 'cyr'),
+      closeCode: D.codeOf(close, 'cyr'),
+      latinBangCode: D.codeOf(bang, 'latin'),
+      poolPeriod: pool['.'],
+      poolComma: pool[','],
+      poolBang: pool['!'],
+      poolOpen: pool['('],
+      audioBang: AppCtx.audio._tokensForEntry(bang, AppCtx.audioSettings())[0].codes.join(''),
+      periodDot: AppCtx.isCorrectEntry(period, '.'),
+      periodComma: AppCtx.isCorrectEntry(period, ','),
+      commaDot: AppCtx.isCorrectEntry(comma, '.'),
+      bangBang: AppCtx.isCorrectEntry(bang, '!'),
+      openClose: AppCtx.isCorrectEntry(open, ')'),
+      closeOpen: AppCtx.isCorrectEntry(close, '('),
+      wrong: AppCtx.isCorrectEntry(period, 'X')
+    };
+  })()`);
+  check('пунктуация: русские коды точки, запятой и восклицания',
+    punctCyr.periodCode === '......' && punctCyr.commaCode === '.-.-.-' && punctCyr.bangCode === '--..--', punctCyr);
+  check('пунктуация: пул и озвучка в кириллице берут русские коды',
+    punctCyr.poolPeriod === '......' && punctCyr.poolComma === '.-.-.-' &&
+    punctCyr.poolBang === '--..--' && punctCyr.poolOpen === '-.--.-' && punctCyr.audioBang === '--..--', punctCyr);
+  check('пунктуация: в кириллице скобки с одним кодом',
+    punctCyr.openCode === '-.--.-' && punctCyr.closeCode === '-.--.-', punctCyr);
+  check('пунктуация: русская точка не принимает запятую',
+    punctCyr.periodDot && !punctCyr.periodComma && punctCyr.commaDot, punctCyr);
+  check('пунктуация: скобки принимают друг друга',
+    punctCyr.openClose && punctCyr.closeOpen, punctCyr);
+  check('пунктуация: латинский код «!» не попадает в кириллицу',
+    punctCyr.latinBangCode === '-.-.--' && punctCyr.bangCode === '--..--', punctCyr);
+  check('пунктуация: посторонний знак отклонён', !punctCyr.wrong, punctCyr);
+
+  const punctLatin = await js(`(function () {
+    AppCtx.setAlphabet('latin');
     const D = window.MORSE_DATA;
     const period = D.entryFor('.', 'punctuation');
     const comma = D.entryFor(',', 'punctuation');
@@ -598,9 +715,12 @@ app.whenReady().then(async function () {
       wrong: AppCtx.isCorrectEntry(period, 'X')
     };
   })()`);
-  check('пунктуация: русская запятая принимается для точки', punctEq.periodDot && punctEq.periodComma, punctEq);
-  check('пунктуация: восклицание принимается для запятой', punctEq.commaBang, punctEq);
-  check('пунктуация: посторонний знак отклонён', !punctEq.wrong, punctEq);
+  check('пунктуация: латиница принимает русскую запятую для точки', punctLatin.periodDot && punctLatin.periodComma, punctLatin);
+  check('пунктуация: латиница принимает восклицание для запятой', punctLatin.commaBang, punctLatin);
+  check('пунктуация: латиница отклоняет посторонний знак', !punctLatin.wrong, punctLatin);
+
+  await js(`AppCtx.setAlphabet('cyr'); true`);
+  await wait(250);
 
   await js(`(function () {
     const s = AppCtx.settings;

@@ -4,9 +4,15 @@
 (function () {
   'use strict';
 
+  function currentAlphabet() {
+    return window.AppCtx && window.AppCtx.settings && window.AppCtx.settings.alphabet === 'cyr' ? 'cyr' : 'latin';
+  }
+
   function labelOf(entry) {
     if (!entry) return '?';
     if (entry.category === 'letters') {
+      // Фразы радиообмена записаны латиницей, поэтому ручная передача
+      // расшифровывается в латиницу независимо от выбранного алфавита.
       return entry.latin || entry.cyr || '?';
     }
     return entry.label || entry.id;
@@ -102,6 +108,7 @@
       const t = this.timing();
       const unit = this.estimateUnit();
       const data = window.MORSE_DATA;
+      const alphabet = currentAlphabet();
       const result = { symbols: [], text: '', words: [], unit: unit, wpm: unit ? 1200 / unit : 0, marks: this.marks.slice() };
       if (!this.marks.length) return result;
 
@@ -120,7 +127,7 @@
         const gapAfter = next ? next.gapBefore : Math.max(0, now - m.up);
         if (gapAfter < charThreshold) continue;
 
-        const entry = data.codeToEntry[code] || null;
+        const entry = data.entryByCode ? data.entryByCode(code, alphabet) : (data.codeToEntry[code] || null);
         const symbol = { code: code, entry: entry, label: labelOf(entry), wordIndex: wordIndex };
         result.symbols.push(symbol);
         current.push(symbol.label);
@@ -133,7 +140,7 @@
         }
       }
       if (code) {
-        const entry = data.codeToEntry[code] || null;
+        const entry = data.entryByCode ? data.entryByCode(code, alphabet) : (data.codeToEntry[code] || null);
         const symbol = { code: code, entry: entry, label: labelOf(entry), wordIndex: wordIndex };
         result.symbols.push(symbol);
         current.push(symbol.label);

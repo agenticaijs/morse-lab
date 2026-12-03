@@ -162,18 +162,18 @@
       return tokens.filter(function (tok) { return tok.codes.length > 0; });
     }
 
-    _tokensForEntry(entry) {
+    _tokensForEntry(entry, settings) {
       const data = D();
-      const parts = data.partsOf(entry);
+      const parts = data.partsOf(entry, settings && settings.alphabet);
       return [{ codes: parts, prosign: entry.category === 'prosigns', text: entry.id }];
     }
 
     async playEntry(entry, settings, options) {
-      return this.playTokens(this._tokensForEntry(entry), settings, options);
+      return this.playTokens(this._tokensForEntry(entry, settings), settings, options);
     }
 
     async playEntryRepeated(entry, settings, repeats) {
-      const token = this._tokensForEntry(entry)[0];
+      const token = this._tokensForEntry(entry, settings)[0];
       const tokens = [];
       const n = Math.max(1, Number(repeats) || 1);
       for (let i = 0; i < n; i++) tokens.push(token);

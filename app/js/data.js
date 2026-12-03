@@ -59,26 +59,58 @@
     return { id: d[0], label: d[0], code: d[1], mnemRu: digitMnem[d[0]], mnemEn: '' };
   });
 
-  /* ---------------- Знаки препинания (ITU) ---------------- */
+  /* ---------------- Знаки препинания ----------------
+     У знака два кода: международный (ITU) и русский. В кириллическом
+     режиме тренажёр и курс используют русские коды; в справочнике
+     показаны оба варианта. */
   const punctuation = [
-    { id: '.', label: '.', name: 'точка', code: '.-.-.-', mnemRu: 'а-СТОП-а-СТОП-а-СТОП', note: 'В русской традиции этот код часто читают как запятую.' },
-    { id: ',', label: ',', name: 'запятая', code: '--..--', mnemRu: 'КОМ-МА, э-то КОМ-МА', note: 'В русской традиции этот код часто означает восклицательный знак «!».' },
-    { id: '?', label: '?', name: 'вопрос', code: '..--..', mnemRu: 'вы-ку-ДАА-СМО-ТРИ-те' },
-    { id: '!', label: '!', name: 'восклицание', code: '-.-.--', mnemRu: 'ОО-ЧЕНЬ-ДАА-ЖЕ-ВААЖ-НОО' },
-    { id: ':', label: ':', name: 'двоеточие', code: '---...', mnemRu: 'ДВОО-ЕЕ-ТОО-чи-е-ставь' },
-    { id: ';', label: ';', name: 'точка с запятой', code: '-.-.-.', mnemRu: 'ТОО-чка-ЗАА-пя-ТАА-я' },
-    { id: '-', label: '-', name: 'дефис', code: '-....-', mnemRu: 'ЧЕЕР-точ-ка-ко-рот-КАА' },
-    { id: '/', label: '/', name: 'дробная черта', code: '-..-.', mnemRu: 'ДРООБЬ-ту-да-СЮЮ-да' },
-    { id: '=', label: '=', name: 'равенство', code: '-...-', mnemRu: 'РАА-вен-ство-мо-ЁЁ', note: 'Совпадает с процедурным сигналом BT.' },
-    { id: "'", label: "'", name: 'апостроф', code: '.----.', mnemRu: 'крю-ЧООК-тыы-ВЕЕРХ-ний-стаавь' },
-    { id: '"', label: '"', name: 'кавычки', code: '.-..-.', mnemRu: 'ка-ВЫЫ-чки-ка-ВЫЫ-чки' },
-    { id: '(', label: '(', name: 'открывающая скобка', code: '-.--.', mnemRu: 'СКОО-бку-стаавь', note: 'Совпадает с процедурным сигналом KN.' },
-    { id: ')', label: ')', name: 'закрывающая скобка', code: '-.--.-', mnemRu: 'СКОО-бку-стаавь-скоо-бку' },
-    { id: '@', label: '@', name: 'собака', code: '.--.-.', mnemRu: 'со-БАА-ЧКАА-на-ПОО-чте' },
-    { id: '+', label: '+', name: 'плюс', code: '.-.-.', mnemRu: 'плю-СОО-вать-НАА-до', note: 'Совпадает с процедурным сигналом AR.' },
-    { id: '_', label: '_', name: 'подчёркивание', code: '..--.-', mnemRu: 'под-ЧЁР-ки-ва-ю' },
-    { id: '$', label: '$', name: 'доллар', code: '...-..-', mnemRu: 'ДОЛ-лар' },
-    { id: '&', label: '&', name: 'амперсанд', code: '.-...', mnemRu: 'энд', note: 'Совпадает с процедурным сигналом AS.' }
+    {
+      id: '.', latin: '.', cyr: '.', label: '.', name: 'точка',
+      code: '.-.-.-', latinCode: '.-.-.-', cyrCode: '......',
+      mnemRu: 'а-СТОП-а-СТОП-а-СТОП',
+      note: 'В русской традиции этот код часто читают как запятую.',
+      cyrNote: 'Русская точка — шесть точек (......).'
+    },
+    {
+      id: ',', latin: ',', cyr: ',', label: ',', name: 'запятая',
+      code: '--..--', latinCode: '--..--', cyrCode: '.-.-.-',
+      mnemRu: 'КОМ-МА, э-то КОМ-МА',
+      note: 'В русской традиции этот код часто означает восклицательный знак «!».',
+      cyrNote: 'Русская запятая передаётся кодом ·−·−·− (как точка ITU).'
+    },
+    { id: '?', latin: '?', cyr: '?', label: '?', name: 'вопрос', code: '..--..', latinCode: '..--..', cyrCode: '..--..', mnemRu: 'вы-ку-ДАА-СМО-ТРИ-те' },
+    {
+      id: '!', latin: '!', cyr: '!', label: '!', name: 'восклицание',
+      code: '-.-.--', latinCode: '-.-.--', cyrCode: '--..--',
+      mnemRu: 'ОО-ЧЕНЬ-ДАА-ЖЕ-ВААЖ-НОО',
+      note: 'Только ITU: в русской традиции «!» передают кодом −−··−−.',
+      cyrNote: 'Русское восклицание передаётся кодом −−··−− (как запятая ITU).'
+    },
+    { id: ':', latin: ':', cyr: ':', label: ':', name: 'двоеточие', code: '---...', latinCode: '---...', cyrCode: '---...', mnemRu: 'ДВОО-ЕЕ-ТОО-чи-е-ставь' },
+    { id: ';', latin: ';', cyr: ';', label: ';', name: 'точка с запятой', code: '-.-.-.', latinCode: '-.-.-.', cyrCode: '-.-.-.', mnemRu: 'ТОО-чка-ЗАА-пя-ТАА-я' },
+    { id: '-', latin: '-', cyr: '-', label: '-', name: 'дефис', code: '-....-', latinCode: '-....-', cyrCode: '-....-', mnemRu: 'ЧЕЕР-точ-ка-ко-рот-КАА' },
+    { id: '/', latin: '/', cyr: '/', label: '/', name: 'дробная черта', code: '-..-.', latinCode: '-..-.', cyrCode: '-..-.', mnemRu: 'ДРООБЬ-ту-да-СЮЮ-да' },
+    { id: '=', latin: '=', cyr: '=', label: '=', name: 'равенство', code: '-...-', latinCode: '-...-', cyrCode: '-...-', mnemRu: 'РАА-вен-ство-мо-ЁЁ', note: 'Совпадает с процедурным сигналом BT.' },
+    { id: "'", latin: "'", cyr: "'", label: "'", name: 'апостроф', code: '.----.', latinCode: '.----.', cyrCode: '.----.', mnemRu: 'крю-ЧООК-тыы-ВЕЕРХ-ний-стаавь' },
+    { id: '"', latin: '"', cyr: '"', label: '"', name: 'кавычки', code: '.-..-.', latinCode: '.-..-.', cyrCode: '.-..-.', mnemRu: 'ка-ВЫЫ-чки-ка-ВЫЫ-чки' },
+    {
+      id: '(', latin: '(', cyr: '(', label: '(', name: 'открывающая скобка',
+      code: '-.--.', latinCode: '-.--.', cyrCode: '-.--.-',
+      mnemRu: 'СКОО-бку-стаавь',
+      note: 'Совпадает с процедурным сигналом KN.',
+      cyrNote: 'В русской традиции открывающая и закрывающая скобки передаются одним кодом −·−−·−.'
+    },
+    {
+      id: ')', latin: ')', cyr: ')', label: ')', name: 'закрывающая скобка',
+      code: '-.--.-', latinCode: '-.--.-', cyrCode: '-.--.-',
+      mnemRu: 'СКОО-бку-стаавь-скоо-бку',
+      cyrNote: 'В русской традиции открывающая и закрывающая скобки передаются одним кодом −·−−·−.'
+    },
+    { id: '@', latin: '@', cyr: '@', label: '@', name: 'собака', code: '.--.-.', latinCode: '.--.-.', cyrCode: '.--.-.', mnemRu: 'со-БАА-ЧКАА-на-ПОО-чте' },
+    { id: '+', latin: '+', cyr: '+', label: '+', name: 'плюс', code: '.-.-.', latinCode: '.-.-.', cyrCode: '.-.-.', mnemRu: 'плю-СОО-вать-НАА-до', note: 'Совпадает с процедурным сигналом AR.' },
+    { id: '_', latin: '_', cyr: '_', label: '_', name: 'подчёркивание', code: '..--.-', latinCode: '..--.-', cyrCode: '..--.-', mnemRu: 'под-ЧЁР-ки-ва-ю' },
+    { id: '$', latin: '$', cyr: '$', label: '$', name: 'доллар', code: '...-..-', latinCode: '...-..-', cyrCode: '...-..-', mnemRu: 'ДОЛ-лар' },
+    { id: '&', latin: '&', cyr: '&', label: '&', name: 'амперсанд', code: '.-...', latinCode: '.-...', cyrCode: '.-...', mnemRu: 'энд', note: 'Совпадает с процедурным сигналом AS.' }
   ];
 
   /* ---------------- Соответствие пунктуации: латиница ↔ кириллица ----------------
@@ -430,7 +462,12 @@
   letters.forEach(function (e) { baseCode[e.id] = e.code; });
   digits.forEach(function (e) { baseCode[e.id] = e.code; });
 
-  function codeOf(entry) {
+  function codeOf(entry, alphabet) {
+    if (!entry) return '';
+    if (entry.latinCode || entry.cyrCode) {
+      if (alphabet === 'cyr' && entry.cyrCode) return entry.cyrCode;
+      if (entry.latinCode) return entry.latinCode;
+    }
     if (entry.code) return entry.code;
     // Сокращения и Q-коды складываются из кодов отдельных букв и цифр
     return String(entry.id).split('').map(function (ch) {
@@ -438,15 +475,29 @@
     }).join('');
   }
 
+  function labelOf(entry, alphabet) {
+    if (!entry) return '';
+    if (entry.category === 'letters') {
+      if (alphabet === 'cyr') return entry.cyr || entry.latin || entry.id;
+      return entry.latin || entry.cyr || entry.id;
+    }
+    if (entry.category === 'punctuation') {
+      if (alphabet === 'cyr') return entry.cyr || entry.latin || entry.label || entry.id;
+      return entry.latin || entry.cyr || entry.label || entry.id;
+    }
+    return entry.label || entry.id;
+  }
+
   // Отрезки для передачи: Q-коды и сокращения идут по буквам, prosigns — слитно
-  function partsOf(entry) {
+  function partsOf(entry, alphabet) {
     if (!entry) return [];
     if (entry.category === 'qcodes' || entry.category === 'abbreviations') {
       return String(entry.id).split('').map(function (ch) {
         return baseCode[ch] || '';
       }).filter(Boolean);
     }
-    return entry.code ? [entry.code] : [];
+    const code = codeOf(entry, alphabet);
+    return code ? [code] : [];
   }
 
   const codeToEntry = {};
@@ -457,6 +508,19 @@
       codeToEntry[e.code] = e;
     });
   });
+
+  // Кириллический вариант распознавания: те же коды, но русские знаки
+  // препинания (·−·−·− = запятая, −−··−− = восклицание, ...... = точка).
+  const codeToEntryCyr = Object.assign({}, codeToEntry);
+  punctuation.forEach(function (e) {
+    if (e.cyrCode) codeToEntryCyr[e.cyrCode] = e;
+  });
+
+  function entryByCode(code, alphabet) {
+    if (!code) return null;
+    const map = alphabet === 'cyr' ? codeToEntryCyr : codeToEntry;
+    return map[code] || null;
+  }
 
   const entryCode = {};
   all.forEach(function (e) { entryCode[e.id] = codeOf(e); });
@@ -505,9 +569,12 @@
     all: all,
     byId: byId,
     codeToEntry: codeToEntry,
+    codeToEntryCyr: codeToEntryCyr,
+    entryByCode: entryByCode,
     entryCode: entryCode,
     stageTitles: stageTitles,
     codeOf: codeOf,
+    labelOf: labelOf,
     partsOf: partsOf,
     entryFor: entryFor,
     findById: findById,
