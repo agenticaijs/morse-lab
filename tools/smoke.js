@@ -181,7 +181,15 @@ app.whenReady().then(async function () {
       ampNote: D.entryFor('&', 'punctuation').note,
       pairUnderscoreMnem: D.punctuationPairs.filter(function (p) { return p.latin === '_'; })[0].mnemRu,
       pairDollarMnem: D.punctuationPairs.filter(function (p) { return p.latin === '$'; })[0].mnemRu,
-      pairAmpMnem: D.punctuationPairs.filter(function (p) { return p.latin === '&'; })[0].mnemRu
+      pairAmpMnem: D.punctuationPairs.filter(function (p) { return p.latin === '&'; })[0].mnemRu,
+      punctMnem: {
+        dot: D.entryFor('.', 'punctuation').cyrMnemRu,
+        comma: D.entryFor(',', 'punctuation').cyrMnemRu,
+        bang: D.entryFor('!', 'punctuation').cyrMnemRu,
+        dash: D.entryFor('-', 'punctuation').mnemRu,
+        slash: D.entryFor('/', 'punctuation').mnemRu,
+        close: D.entryFor(')', 'punctuation').mnemRu
+      }
     };
   })()`);
   check('уроков 29', data.lessons === 29, data.lessons);
@@ -200,6 +208,14 @@ app.whenReady().then(async function () {
   check('мнемоники в строках справочника',
     data.pairUnderscoreMnem === data.underscoreMnem && data.pairDollarMnem === data.dollarMnem &&
     data.pairAmpMnem === data.ampMnem, data);
+  check('мнемоники пунктуации: !, ,, .',
+    data.punctMnem.bang === 'ОО-НАА-вос-кли-ЦАА-ЛАА' &&
+    data.punctMnem.comma === 'я ВААМ за-ПЯЯ-та-ЯЯ' &&
+    data.punctMnem.dot === 'то-чеч-ка то-чеч-ка', data.punctMnem);
+  check('мнемоники пунктуации: -, /, )',
+    data.punctMnem.dash === 'чёёр-точ-ку-мне-да-ваай / чёёр-точ-ку-ты-пи-шии / даай-ти-ре-де-фис-наам' &&
+    data.punctMnem.slash === 'дробь-здесь-пред-ставь-те' &&
+    data.punctMnem.close === 'скооб-ку-стаавь-скооб-ку-стаавь', data.punctMnem);
 
   const boot = await js(`({
     title: document.title,
@@ -516,11 +532,15 @@ app.whenReady().then(async function () {
     title: document.querySelector('#lessonBody h2').textContent,
     symbols: Array.prototype.map.call(document.querySelectorAll('.lesson-btn .lsyms'), function (e) { return e.textContent; }).slice(0, 3),
     total: document.querySelector('#learnedTotal').textContent,
-    locked: document.querySelectorAll('.lesson-btn.locked').length
+    locked: document.querySelectorAll('.lesson-btn.locked').length,
+    statsHidden: document.querySelector('#statsPanel').hidden,
+    courseHidden: document.querySelector('.course-card').hidden
   })`);
   check('курс: 29 уроков и 4 новые карточки', learn.lessons === 29 && learn.cards === 4, learn);
   check('курс: первый урок E/T/A/N', learn.symbols[0] === 'E T A N', learn.symbols);
   check('курс: остальные уроки закрыты', learn.locked === 28, learn.locked);
+  check('панели: в курсе скрыта «Сессия», показана «Программа обучения»',
+    learn.statsHidden && !learn.courseHidden, learn);
   await shot('05-learn.png');
 
   await js(`AppCtx.$('#lessonBody [data-act="startDrill"]').click(); true`);
@@ -566,6 +586,69 @@ app.whenReady().then(async function () {
   await wait(600);
   const lesson2 = await js(`({ title: document.querySelector('#lessonBody h2').textContent, cards: document.querySelectorAll('.new-symbol').length })`);
   check('курс: переход к уроку 2', /Урок 2/.test(lesson2.title) && lesson2.cards === 4, lesson2);
+
+  const punctLesson = await js(`(function () {
+    const idx = AppCtx.D.lessons.findIndex(function (l) {
+      return l.newEntries.some(function (e) { return e.category === 'punctuation'; });
+    });
+    MorseLearn._debugProgress().unlockAll = true;
+    MorseLearn.open();
+    const btn = document.querySelector('.lesson-btn[data-lesson="' + idx + '"]');
+    if (btn) btn.click();
+    return {
+      idx: idx,
+      title: document.querySelector('#lessonBody h2') ? document.querySelector('#lessonBody h2').textContent : '',
+      cards: document.querySelectorAll('.new-symbol').length
+    };
+  })()`);
+  check('курс: урок пунктуации открыт', punctLesson.idx === 10 && /Урок 11/.test(punctLesson.title), punctLesson);
+
+  let punctDrill = null;
+  for (let i = 0; i < 20; i++) {
+    await js(`document.querySelector('#lessonBody [data-act="startDrill"]').click(); true`);
+    await wait(120);
+    punctDrill = await js(`(function () {
+      const st = MorseLearn._debugState();
+      const e = st.questions[st.qIndex];
+      const kb = document.querySelector('#learnPunctKeyboard');
+      return {
+        category: e && e.category,
+        label: e ? AppCtx.compactLabel(e) : '',
+        hasKb: !!kb,
+        visible: !!kb && !kb.hidden
+      };
+    })()`);
+    if (punctDrill.category === 'punctuation') break;
+    await js(`document.querySelector('#lessonBody [data-act="backToList"]').click(); true`);
+    await wait(80);
+  }
+  check('курс: клавиатура показана для знака препинания',
+    punctDrill && punctDrill.category === 'punctuation' && punctDrill.hasKb && punctDrill.visible, punctDrill);
+
+  const learnPk = await js(`(function () {
+    const st = MorseLearn._debugState();
+    const e = st.questions[st.qIndex];
+    const target = AppCtx.compactLabel(e);
+    const kb = document.querySelector('#learnPunctKeyboard');
+    const keys = kb ? Array.prototype.slice.call(kb.querySelectorAll('.pk-key')) : [];
+    const btn = keys.filter(function (k) { return k.dataset.punct === target; })[0];
+    let picked = '';
+    if (btn) { picked = btn.dataset.punct; btn.click(); }
+    const input = document.querySelector('#learnAnswer');
+    const fb = document.querySelector('#learnFeedback');
+    return {
+      target: target,
+      picked: picked,
+      value: input ? input.value : '',
+      evaluated: !!st.evaluated,
+      feedback: fb ? fb.className : '',
+      keys: keys.length
+    };
+  })()`);
+  check('курс: клавиша пунктуации сразу проверяет ответ',
+    !!learnPk.picked && learnPk.picked === learnPk.target && learnPk.value === learnPk.picked &&
+    learnPk.evaluated && /show ok/.test(learnPk.feedback), learnPk);
+  await shot('06b-learn-punctuation.png');
 
   /* -------------------- 8. Справочник -------------------- */
   await js(`window.morseAPI.openReference(); true`);
@@ -676,6 +759,13 @@ app.whenReady().then(async function () {
   check('пунктуация: в таблице показаны мнемоники',
     /ЮА \/ бе-ре-ГААА-ООО-ке-АААН/.test(punct.mnemonics) &&
     /СЬ/.test(punct.mnemonics) && /АС/.test(punct.mnemonics), punct.mnemonics.slice(0, 220));
+  check('пунктуация: новые русские напевы в таблице',
+    /ОО-НАА-вос-кли-ЦАА-ЛАА/.test(punct.mnemonics) &&
+    /я ВААМ за-ПЯЯ-та-ЯЯ/.test(punct.mnemonics) &&
+    /то-чеч-ка то-чеч-ка/.test(punct.mnemonics) &&
+    /чёёр-точ-ку-мне-да-ваай/.test(punct.mnemonics) &&
+    /дробь-здесь-пред-ставь-те/.test(punct.mnemonics) &&
+    /скооб-ку-стаавь-скооб-ку-стаавь/.test(punct.mnemonics), punct.mnemonics);
   await shot('07b-punctuation.png', ref);
 
   /* -------------------- 9b. Язык кода и клавиатура пунктуации -------------------- */
@@ -874,6 +964,12 @@ app.whenReady().then(async function () {
 
   await js(`AppCtx.setMode(1); AppCtx.setView('trainer'); true`);
   await wait(800);
+  const trainerPanels = await js(`({
+    statsHidden: document.querySelector('#statsPanel').hidden,
+    courseHidden: document.querySelector('.course-card').hidden
+  })`);
+  check('панели: в тренажёре показана «Сессия», скрыта «Программа обучения»',
+    !trainerPanels.statsHidden && trainerPanels.courseHidden, trainerPanels);
   await js(`document.querySelector('#btnTheme').click(); true`);
   await wait(600);
   const themeInfo = await js(`({

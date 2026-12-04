@@ -68,7 +68,7 @@
       id: '.', latin: '.', cyr: '.', label: '.', name: 'точка',
       code: '.-.-.-', latinCode: '.-.-.-', cyrCode: '......',
       mnemRu: 'а-СТОП-а-СТОП-а-СТОП',
-      cyrMnemRu: 'ШЕСТЬ ТО-ЧЕК',
+      cyrMnemRu: 'то-чеч-ка то-чеч-ка',
       note: 'В русской традиции этот код часто читают как запятую.',
       cyrNote: 'Русская точка — шесть точек (......).'
     },
@@ -76,7 +76,7 @@
       id: ',', latin: ',', cyr: ',', label: ',', name: 'запятая',
       code: '--..--', latinCode: '--..--', cyrCode: '.-.-.-',
       mnemRu: 'КОМ-МА, э-то КОМ-МА',
-      cyrMnemRu: 'а-СТОП-а-СТОП-а-СТОП',
+      cyrMnemRu: 'я ВААМ за-ПЯЯ-та-ЯЯ',
       note: 'В русской традиции этот код часто означает восклицательный знак «!».',
       cyrNote: 'Русская запятая передаётся кодом ·−·−·− (как точка ITU).'
     },
@@ -85,14 +85,14 @@
       id: '!', latin: '!', cyr: '!', label: '!', name: 'восклицание',
       code: '-.-.--', latinCode: '-.-.--', cyrCode: '--..--',
       mnemRu: 'ОО-ЧЕНЬ-ДАА-ЖЕ-ВААЖ-НОО',
-      cyrMnemRu: 'КОМ-МА, э-то КОМ-МА',
+      cyrMnemRu: 'ОО-НАА-вос-кли-ЦАА-ЛАА',
       note: 'Только ITU: в русской традиции «!» передают кодом −−··−−.',
       cyrNote: 'Русское восклицание передаётся кодом −−··−− (как запятая ITU).'
     },
     { id: ':', latin: ':', cyr: ':', label: ':', name: 'двоеточие', code: '---...', latinCode: '---...', cyrCode: '---...', mnemRu: 'ДВОО-ЕЕ-ТОО-чи-е-ставь' },
     { id: ';', latin: ';', cyr: ';', label: ';', name: 'точка с запятой', code: '-.-.-.', latinCode: '-.-.-.', cyrCode: '-.-.-.', mnemRu: 'ТОО-чка-ЗАА-пя-ТАА-я' },
-    { id: '-', latin: '-', cyr: '-', label: '-', name: 'дефис', code: '-....-', latinCode: '-....-', cyrCode: '-....-', mnemRu: 'ЧЕЕР-точ-ка-ко-рот-КАА' },
-    { id: '/', latin: '/', cyr: '/', label: '/', name: 'дробная черта', code: '-..-.', latinCode: '-..-.', cyrCode: '-..-.', mnemRu: 'ДРООБЬ-ту-да-СЮЮ-да' },
+    { id: '-', latin: '-', cyr: '-', label: '-', name: 'дефис', code: '-....-', latinCode: '-....-', cyrCode: '-....-', mnemRu: 'чёёр-точ-ку-мне-да-ваай / чёёр-точ-ку-ты-пи-шии / даай-ти-ре-де-фис-наам' },
+    { id: '/', latin: '/', cyr: '/', label: '/', name: 'дробная черта', code: '-..-.', latinCode: '-..-.', cyrCode: '-..-.', mnemRu: 'дробь-здесь-пред-ставь-те' },
     { id: '=', latin: '=', cyr: '=', label: '=', name: 'равенство', code: '-...-', latinCode: '-...-', cyrCode: '-...-', mnemRu: 'РАА-вен-ство-мо-ЁЁ', note: 'Совпадает с процедурным сигналом BT.' },
     { id: "'", latin: "'", cyr: "'", label: "'", name: 'апостроф', code: '.----.', latinCode: '.----.', cyrCode: '.----.', mnemRu: 'крю-ЧООК-тыы-ВЕЕРХ-ний-стаавь' },
     { id: '"', latin: '"', cyr: '"', label: '"', name: 'кавычки', code: '.-..-.', latinCode: '.-..-.', cyrCode: '.-..-.', mnemRu: 'ка-ВЫЫ-чки-ка-ВЫЫ-чки' },
@@ -106,7 +106,7 @@
     {
       id: ')', latin: ')', cyr: ')', label: ')', name: 'закрывающая скобка',
       code: '-.--.-', latinCode: '-.--.-', cyrCode: '-.--.-',
-      mnemRu: 'СКОО-бку-стаавь-скоо-бку',
+      mnemRu: 'скооб-ку-стаавь-скооб-ку-стаавь',
       cyrNote: 'В русской традиции открывающая и закрывающая скобки передаются одним кодом −·−−·−.'
     },
     { id: '@', latin: '@', cyr: '@', label: '@', name: 'собака', code: '.--.-.', latinCode: '.--.-.', cyrCode: '.--.-.', mnemRu: 'со-БАА-ЧКАА-на-ПОО-чте' },
@@ -227,25 +227,23 @@
     }
   ];
 
-  // Мнемоники для строк справочника подбираем по коду: так русская точка
-  // (......) и русская запятая (·−·−·−) получают правильный напев.
-  const punctMnemByCode = {};
-  punctuation.forEach(function (e) {
-    if (e.latinCode && e.mnemRu && !punctMnemByCode[e.latinCode]) {
-      punctMnemByCode[e.latinCode] = e.mnemRu;
-    }
-  });
-  punctuation.forEach(function (e) {
-    if (!e.cyrCode) return;
-    const mnem = e.cyrMnemRu || e.mnemRu;
-    if (mnem && !punctMnemByCode[e.cyrCode]) punctMnemByCode[e.cyrCode] = mnem;
-  });
+  // Мнемоники для строк справочника берём у самого знака: у русской точки
+  // и русского восклицания свои напевы, даже если код совпадает с ITU.
+  function punctEntry(sym) {
+    if (!sym) return null;
+    return punctuation.filter(function (e) { return e.id === sym; })[0] || null;
+  }
+  function punctMnem(sym, alphabet) {
+    const e = punctEntry(sym);
+    if (!e) return '';
+    return alphabet === 'cyr' ? (e.cyrMnemRu || e.mnemRu || '') : (e.mnemRu || e.cyrMnemRu || '');
+  }
 
   // Код для воспроизведения строки (приоритет — международный вариант)
   punctuationPairs.forEach(function (p) {
     p.code = p.latinCode || p.cyrCode;
-    p.mnemRu = punctMnemByCode[p.latinCode] || punctMnemByCode[p.cyrCode] || '';
-    p.cyrMnemRu = punctMnemByCode[p.cyrCode] || '';
+    p.mnemRu = punctMnem(p.latin, 'latin') || punctMnem(p.cyr, 'cyr');
+    p.cyrMnemRu = punctMnem(p.cyr, 'cyr');
   });
 
   /* ---------------- Процедурные сигналы ---------------- */

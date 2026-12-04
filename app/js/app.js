@@ -390,9 +390,9 @@
       '</button>';
   }
 
-  function punctuationKeyboardMarkup() {
-    if (!settings.categories.punctuation) return '';
-    const entries = poolForCategory('punctuation');
+  function punctuationKeyboardMarkup(opts) {
+    opts = opts || {};
+    const entries = opts.entries || (settings.categories.punctuation ? poolForCategory('punctuation') : []);
     if (!entries.length) return '';
     const codes = {};
     const seen = {};
@@ -417,7 +417,8 @@
         keys.push(punctKeyMarkup(sym, pair[1], altLabel, code));
       });
     });
-    return '<div class="punct-keyboard" id="punctKeyboard" hidden>' +
+    return '<div class="punct-keyboard" id="' + (opts.id || 'punctKeyboard') + '"' +
+      (opts.hidden === false ? '' : ' hidden') + '>' +
       '<div class="pk-head"><b>Виртуальная клавиатура</b>' +
       '<span>Один код Морзе может означать разные знаки в ITU и русской традиции — подойдёт любой.</span></div>' +
       '<div class="pk-keys">' + keys.join('') + '</div>' +
@@ -695,11 +696,19 @@
     toast(value === 'cyr' ? 'Язык кода: кириллица (русский)' : 'Язык кода: латиница (ITU)');
   }
 
+  function updateSidePanels(view) {
+    const stats = $('#statsPanel');
+    const course = $('.course-card');
+    if (stats) stats.hidden = view !== 'trainer';
+    if (course) course.hidden = view !== 'learn';
+  }
+
   function setView(view) {
     if (view === state.view) return;
     state.view = view;
     $$('.nav-item').forEach(function (b) { b.classList.toggle('active', b.dataset.view === view); });
     $$('.view').forEach(function (v) { v.classList.toggle('active', v.id === 'view-' + view); });
+    updateSidePanels(view);
     if (view === 'learn') {
       stopEverything();
       if (window.MorseLearn) window.MorseLearn.open();
@@ -876,7 +885,7 @@
       '<div class="theory-card"><h3>Тайминг</h3><p>Точка — 1 единица, тире — 3, пауза внутри знака — 1, между знаками — 3, между словами — 7. Единица = 1200 / WPM мс. Farnsworth сохраняет скорость знаков, растягивая паузы между ними.</p></div>' +
       '<div class="theory-card"><h3>Данные</h3><p>Коды и мнемоники взяты из материалов проекта (Notes): международная и русская азбука, ITU-тайминг, процедурные сигналы, Q-коды, сокращения и практические правила радиообмена. Всё работает офлайн, прогресс хранится локально.</p></div>' +
       '</div></div>' +
-      '<div class="modal-foot"><span class="muted" style="font-size:11px;color:var(--dim)">Morse Lab v1.0.1 · Windows 11</span>' +
+      '<div class="modal-foot"><span class="muted" style="font-size:11px;color:var(--dim)">Morse Lab v1.0.2 · Windows 11</span>' +
       '<button class="btn primary small" data-act="closeModal">Понятно</button></div>'
     );
   }
@@ -2229,6 +2238,7 @@
     getPool: getPool,
     entriesForCategory: entriesForCategory,
     poolForCategory: poolForCategory,
+    punctuationKeyboardMarkup: punctuationKeyboardMarkup,
     toast: toast,
     openPicker: openPicker,
     openModal: openModal,
@@ -2250,6 +2260,7 @@
     renderSettings();
     renderStage();
     renderStats();
+    updateSidePanels(state.view);
     bindGlobalUI();
     if (window.MorseLearn && window.MorseLearn.refreshSidebar) {
       window.MorseLearn.refreshSidebar();

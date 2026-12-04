@@ -399,7 +399,10 @@
       '<div><div class="badge-row"><span class="badge">Урок ' + (lesson.index + 1) + '</span>' +
       '<span class="badge ghost">' + lesson.stageTitle + '</span></div>' +
       '<h2>Узнайте знак на слух</h2>' +
-      '<p>Слушайте сигнал и введите знак. Enter — проверить. Подсказка кода — в параметрах тренажёра.</p></div>' +
+      '<p>Слушайте сигнал и введите знак. Enter — проверить.' +
+      (entry.category === 'punctuation'
+        ? ' Можно нажать знак на виртуальной клавиатуре — ответ проверится сразу.'
+        : ' Подсказка кода — в параметрах тренажёра.') + '</p></div>' +
       '<div class="lesson-nav"><button class="btn ghost tiny" data-act="backToList">К теории</button></div>' +
       '</div>' +
       '<div class="drill">' +
@@ -415,6 +418,9 @@
       '<div class="answer-hint" id="learnHint"></div></div>' +
       '<button class="btn primary" type="submit">Проверить</button>' +
       '</div></form>' +
+      (entry.category === 'punctuation'
+        ? AppCtx.punctuationKeyboardMarkup({ id: 'learnPunctKeyboard', entries: D.punctuation, hidden: false })
+        : '') +
       '<div class="feedback" id="learnFeedback"></div>' +
       '<div class="drill-foot"><span>Верно: <b>' + state.correct + '</b> из ' + total + '</span>' +
       '<span>Точность: <b>' + (state.qIndex ? Math.round(100 * state.correct / state.qIndex) : 100) + '%</b></span></div>' +
@@ -438,6 +444,19 @@
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       checkDrill();
+    });
+
+    $$('[data-punct]', el).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (state.evaluated) return;
+        const answer = $('#learnAnswer');
+        if (!answer) return;
+        answer.value = btn.dataset.punct;
+        answer.dispatchEvent(new Event('input', { bubbles: true }));
+        answer.focus();
+        // Как и в тренажёре, клавиша сразу проверяет ответ.
+        checkDrill();
+      });
     });
   }
 

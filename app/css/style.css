@@ -227,6 +227,7 @@ button, input, textarea, select { font-family: inherit; }
   border-radius: 13px;
   padding: 13px 14px;
 }
+.sidebar > [hidden] { display: none; }
 .side-card-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.09em; color: var(--dim); margin-bottom: 10px; font-weight: 600; }
 
 .course-stat { display: flex; align-items: baseline; gap: 7px; margin-bottom: 8px; }
