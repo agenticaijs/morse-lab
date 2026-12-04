@@ -59,6 +59,10 @@
   let settings = loadSettings();
   if (settings.alphabet !== 'latin' && settings.alphabet !== 'cyr') settings.alphabet = 'latin';
 
+  // Свёрнутые по умолчанию группы настроек. Состояние живёт до перезапуска,
+  // чтобы перерисовка панели не схлопывала открытую пользователем группу.
+  const settingsOpen = { speed: false, tone: false, misc: false };
+
   function saveSettings() {
     try { localStorage.setItem(LS_SETTINGS, JSON.stringify(settings)); } catch (e) {}
   }
@@ -187,6 +191,7 @@
   function codeHtml(code, cls) {
     if (!code) return '';
     const spans = String(code).split('').map(function (ch) {
+      if (ch === ' ') return '<i class="gap"></i>';
       return ch === '-' ? '<i class="dash"></i>' : '<i></i>';
     }).join('');
     return '<span class="code ' + (cls || '') + '">' + spans + '</span>';
@@ -233,8 +238,9 @@
     if (entry.category === 'prosigns') return entry.meaning || '';
     if (entry.category === 'letters') return entry.mnemRu || '';
     if (entry.category === 'punctuation') {
-      const note = settings.alphabet === 'cyr' ? entry.cyrNote : entry.note;
-      return [entry.mnemRu, note].filter(Boolean).join(' · ');
+      const mnem = settings.alphabet === 'cyr' ? (entry.cyrMnemRu || entry.mnemRu) : entry.mnemRu;
+      const note = settings.alphabet === 'cyr' ? (entry.cyrNote || entry.note) : entry.note;
+      return [mnem, note].filter(Boolean).join(' · ');
     }
     return entry.mnemRu || '';
   }
@@ -870,7 +876,7 @@
       '<div class="theory-card"><h3>Тайминг</h3><p>Точка — 1 единица, тире — 3, пауза внутри знака — 1, между знаками — 3, между словами — 7. Единица = 1200 / WPM мс. Farnsworth сохраняет скорость знаков, растягивая паузы между ними.</p></div>' +
       '<div class="theory-card"><h3>Данные</h3><p>Коды и мнемоники взяты из материалов проекта (Notes): международная и русская азбука, ITU-тайминг, процедурные сигналы, Q-коды, сокращения и практические правила радиообмена. Всё работает офлайн, прогресс хранится локально.</p></div>' +
       '</div></div>' +
-      '<div class="modal-foot"><span class="muted" style="font-size:11px;color:var(--dim)">Morse Lab v1.0 · Windows 11</span>' +
+      '<div class="modal-foot"><span class="muted" style="font-size:11px;color:var(--dim)">Morse Lab v1.0.1 · Windows 11</span>' +
       '<button class="btn primary small" data-act="closeModal">Понятно</button></div>'
     );
   }
@@ -886,10 +892,20 @@
     return '<label class="switch"><input type="checkbox" id="' + id + '"' + (checked ? ' checked' : '') + '><span class="track"></span></label>';
   }
 
+  function collapsibleSetGroup(key, title, right, body) {
+    const open = !!settingsOpen[key];
+    return '<div class="set-group collapsible' + (open ? '' : ' collapsed') + '" data-group="' + key + '">' +
+      '<div class="set-group-title">' +
+      '<button type="button" class="set-toggle" data-toggle="' + key + '" aria-expanded="' + open + '">' +
+      '<span class="set-caret">▸</span>' + title + '</button>' +
+      (right || '') +
+      '</div>' +
+      '<div class="set-body">' + body + '</div>' +
+      '</div>';
+  }
+
   function speedGroupMarkup() {
-    return '<div class="set-group">' +
-      '<div class="set-group-title">Скорость <span class="set-value" id="wpmVal">' + settings.wpm + ' <small>WPM</small></span></div>' +
-      rangeMarkup('wpmRange', 6, 40, settings.wpm, 1) +
+    const body = rangeMarkup('wpmRange', 6, 40, settings.wpm, 1) +
       '<div class="set-row" style="margin-top:2px"><span class="set-label">Растягивать паузы (Farnsworth)</span>' +
       switchMarkup('farnsworth', settings.farnsworth) + '</div>' +
       '<div id="effWrap"' + (settings.farnsworth ? '' : ' style="display:none"') + '>' +
@@ -897,18 +913,17 @@
       '<span class="set-value" id="effVal">' + effectiveWpm() + ' <small>WPM</small></span></div>' +
       rangeMarkup('effRange', 5, 40, settings.effWpm, 1) +
       '</div>' +
-      '<div class="hint-line" id="speedHint"></div>' +
-      '</div>';
+      '<div class="hint-line" id="speedHint"></div>';
+    return collapsibleSetGroup('speed', 'Скорость',
+      '<span class="set-value" id="wpmVal">' + settings.wpm + ' <small>WPM</small></span>', body);
   }
 
   function toneGroupMarkup() {
-    return '<div class="set-group">' +
-      '<div class="set-group-title">Тон <a data-act="testTone">прослушать</a></div>' +
-      '<div class="set-row"><span class="set-label">Частота</span><span class="set-value" id="toneVal">' + settings.tone + ' <small>Гц</small></span></div>' +
+    const body = '<div class="set-row"><span class="set-label">Частота</span><span class="set-value" id="toneVal">' + settings.tone + ' <small>Гц</small></span></div>' +
       rangeMarkup('toneRange', 300, 1200, settings.tone, 10) +
       '<div class="set-row" style="margin-top:8px"><span class="set-label">Громкость</span><span class="set-value" id="volVal">' + Math.round(settings.volume * 100) + '%</span></div>' +
-      rangeMarkup('volRange', 0, 100, Math.round(settings.volume * 100), 1) +
-      '</div>';
+      rangeMarkup('volRange', 0, 100, Math.round(settings.volume * 100), 1);
+    return collapsibleSetGroup('tone', 'Тон', '<a data-act="testTone">прослушать</a>', body);
   }
 
   function categoryGroupMarkup() {
@@ -951,7 +966,7 @@
     const receive = state.mode === 1 || state.mode === 3;
     const single = state.mode === 1 || state.mode === 2;
     const phraseMode = state.mode >= 3;
-    let html = '<div class="set-group"><div class="set-group-title">Тренировка</div>';
+    let html = '';
     if (receive) {
       html += '<div class="set-row"><span class="set-label">Повторов при приёме</span>' +
         '<select class="select" id="repeatsSel" style="height:30px">' +
@@ -984,8 +999,7 @@
       html += '<div class="hint-line">Новая сессия: знаки идут в случайном порядке без повторов. ' +
         'Ошибочные возвращаются в очередь, сессия завершается, когда очередь пуста.</div>';
     }
-    html += '</div>';
-    return html;
+    return collapsibleSetGroup('misc', 'Тренировка', '', html);
   }
 
   function renderSettings() {
@@ -1048,6 +1062,16 @@
   function bindSettings() {
     const panel = $('#settingsPanel');
     if (!panel) return;
+
+    $$('[data-toggle]', panel).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const key = btn.dataset.toggle;
+        settingsOpen[key] = !settingsOpen[key];
+        const group = btn.closest('.set-group');
+        if (group) group.classList.toggle('collapsed', !settingsOpen[key]);
+        btn.setAttribute('aria-expanded', settingsOpen[key] ? 'true' : 'false');
+      });
+    });
 
     function onRange(id, handler) {
       const el = $('#' + id, panel);
@@ -1423,6 +1447,8 @@
         input.value = btn.dataset.punct;
         input.focus();
         input.dispatchEvent(new Event('input', { bubbles: true }));
+        // Клавиша сразу отправляет ответ: отдельное нажатие «Проверить» не нужно.
+        if (!state.answered) checkAnswer1();
       });
     });
 

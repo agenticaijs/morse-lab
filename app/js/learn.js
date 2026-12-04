@@ -97,6 +97,9 @@
   }
 
   function symbolMnem(entry) {
+    if (entry.category === 'punctuation' && AppCtx.settings.alphabet === 'cyr') {
+      return entry.cyrMnemRu || entry.mnemRu || '';
+    }
     return entry.mnemRu || (entry.category === 'qcodes' ? entry.answer : '') || '';
   }
 

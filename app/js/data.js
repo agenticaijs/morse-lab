@@ -68,6 +68,7 @@
       id: '.', latin: '.', cyr: '.', label: '.', name: 'точка',
       code: '.-.-.-', latinCode: '.-.-.-', cyrCode: '......',
       mnemRu: 'а-СТОП-а-СТОП-а-СТОП',
+      cyrMnemRu: 'ШЕСТЬ ТО-ЧЕК',
       note: 'В русской традиции этот код часто читают как запятую.',
       cyrNote: 'Русская точка — шесть точек (......).'
     },
@@ -75,6 +76,7 @@
       id: ',', latin: ',', cyr: ',', label: ',', name: 'запятая',
       code: '--..--', latinCode: '--..--', cyrCode: '.-.-.-',
       mnemRu: 'КОМ-МА, э-то КОМ-МА',
+      cyrMnemRu: 'а-СТОП-а-СТОП-а-СТОП',
       note: 'В русской традиции этот код часто означает восклицательный знак «!».',
       cyrNote: 'Русская запятая передаётся кодом ·−·−·− (как точка ITU).'
     },
@@ -83,6 +85,7 @@
       id: '!', latin: '!', cyr: '!', label: '!', name: 'восклицание',
       code: '-.-.--', latinCode: '-.-.--', cyrCode: '--..--',
       mnemRu: 'ОО-ЧЕНЬ-ДАА-ЖЕ-ВААЖ-НОО',
+      cyrMnemRu: 'КОМ-МА, э-то КОМ-МА',
       note: 'Только ITU: в русской традиции «!» передают кодом −−··−−.',
       cyrNote: 'Русское восклицание передаётся кодом −−··−− (как запятая ITU).'
     },
@@ -108,9 +111,14 @@
     },
     { id: '@', latin: '@', cyr: '@', label: '@', name: 'собака', code: '.--.-.', latinCode: '.--.-.', cyrCode: '.--.-.', mnemRu: 'со-БАА-ЧКАА-на-ПОО-чте' },
     { id: '+', latin: '+', cyr: '+', label: '+', name: 'плюс', code: '.-.-.', latinCode: '.-.-.', cyrCode: '.-.-.', mnemRu: 'плю-СОО-вать-НАА-до', note: 'Совпадает с процедурным сигналом AR.' },
-    { id: '_', latin: '_', cyr: '_', label: '_', name: 'подчёркивание', code: '..--.-', latinCode: '..--.-', cyrCode: '..--.-', mnemRu: 'под-ЧЁР-ки-ва-ю' },
-    { id: '$', latin: '$', cyr: '$', label: '$', name: 'доллар', code: '...-..-', latinCode: '...-..-', cyrCode: '...-..-', mnemRu: 'ДОЛ-лар' },
-    { id: '&', latin: '&', cyr: '&', label: '&', name: 'амперсанд', code: '.-...', latinCode: '.-...', cyrCode: '.-...', mnemRu: 'энд', note: 'Совпадает с процедурным сигналом AS.' }
+    { id: '_', latin: '_', cyr: '_', label: '_', name: 'подчёркивание', code: '..--.-', latinCode: '..--.-', cyrCode: '..--.-', mnemRu: 'ЮА / бе-ре-ГААА-ООО-ке-АААН' },
+    { id: '$', latin: '$', cyr: '$', label: '$', name: 'доллар', code: '...-..-', latinCode: '...-..-', cyrCode: '...-..-', mnemRu: 'СЬ' },
+    {
+      id: '&', latin: '&', cyr: '&', label: '&', name: 'амперсанд', code: '.-...', latinCode: '.-...', cyrCode: '.-...',
+      mnemRu: 'АС',
+      note: 'Соответствует процедурному сигналу AS.',
+      cyrNote: 'Соответствует процедурному сигналу AS.'
+    }
   ];
 
   /* ---------------- Соответствие пунктуации: латиница ↔ кириллица ----------------
@@ -215,12 +223,30 @@
     {
       latin: '&', latinName: 'амперсанд', latinCode: '.-...',
       cyr: '&', cyrName: 'амперсанд', cyrCode: '.-...',
-      match: true, note: 'Совпадает с процедурным сигналом AS.'
+      match: true, note: 'Соответствует процедурному сигналу AS.'
     }
   ];
 
+  // Мнемоники для строк справочника подбираем по коду: так русская точка
+  // (......) и русская запятая (·−·−·−) получают правильный напев.
+  const punctMnemByCode = {};
+  punctuation.forEach(function (e) {
+    if (e.latinCode && e.mnemRu && !punctMnemByCode[e.latinCode]) {
+      punctMnemByCode[e.latinCode] = e.mnemRu;
+    }
+  });
+  punctuation.forEach(function (e) {
+    if (!e.cyrCode) return;
+    const mnem = e.cyrMnemRu || e.mnemRu;
+    if (mnem && !punctMnemByCode[e.cyrCode]) punctMnemByCode[e.cyrCode] = mnem;
+  });
+
   // Код для воспроизведения строки (приоритет — международный вариант)
-  punctuationPairs.forEach(function (p) { p.code = p.latinCode || p.cyrCode; });
+  punctuationPairs.forEach(function (p) {
+    p.code = p.latinCode || p.cyrCode;
+    p.mnemRu = punctMnemByCode[p.latinCode] || punctMnemByCode[p.cyrCode] || '';
+    p.cyrMnemRu = punctMnemByCode[p.cyrCode] || '';
+  });
 
   /* ---------------- Процедурные сигналы ---------------- */
   const prosigns = [
@@ -234,6 +260,46 @@
     { id: 'SOS', label: 'SOS', code: '...---...', name: 'Сигнал бедствия', meaning: 'Только при непосредственной угрозе жизни или судну.', mnemRu: 'СЭЙВ ОУР СОЛЗ' },
     { id: 'CL', label: 'CL', code: '-.-..-..', name: 'Ухожу из эфира', meaning: 'Clear — закрываю станцию.', mnemRu: 'КЛИР' }
   ];
+
+  /* ---------------- Процедурные сигналы для справочника ----------------
+     Полная таблица по материалам ProSigns.md. CQ, DE и CL передаются
+     по буквам (обычные межбуквенные паузы), остальные составные сигналы —
+     слитно. Для озвучки у многобуквенных сигналов задан parts. */
+  const referenceProsigns = [
+    { id: 'CQ', label: 'CQ', code: '-.-. --.-', parts: ['-.-.', '--.-'], name: 'Общий вызов',
+      meaning: '«Всем, всем, кто меня слышит». Ищете собеседника и не знаете, кто в эфире. Обычно: CQ CQ CQ DE <ваш позывной>.' },
+    { id: 'DE', label: 'DE', code: '-.. .', parts: ['-..', '.'], name: '«От» / «это»',
+      meaning: 'Стоит между позывными: сначала тот, кого вызываете, потом вы. Например: R1ABC DE R2XYZ.' },
+    { id: 'KA', label: 'KA', code: '-.-.-', name: 'Начало передачи',
+      meaning: '«Внимание, начинаю». Ставят перед самим сообщением, чтобы слушающий был готов принимать.' },
+    { id: 'K', label: 'K', code: '-.-', name: 'Приглашение к передаче',
+      meaning: '«Я закончил, говорите». В конце своей реплики, когда готовы слушать любую станцию.' },
+    { id: 'KN', label: 'KN', code: '-.--.', name: 'Приглашение только вам',
+      meaning: '«Отвечайте только вы». Нужно, когда в эфире много желающих, а ответа ждёте от одной названной станции. Остальные не вмешиваются.' },
+    { id: 'R', label: 'R', code: '.-.', name: 'Принято',
+      meaning: '«Всё принял». Подтверждение, что вы расслышали передачу. Это ещё не согласие, а только «слышу и принимаю».' },
+    { id: 'VE', label: 'VE', code: '...-.', name: 'Понято',
+      meaning: '«Понял, подтверждаю». Ответ на вопрос или проверку, когда нужно показать, что смысл сообщения усвоен.' },
+    { id: 'IMI', label: 'IMI ~ "?"', code: '..--..', name: 'Повторите',
+      meaning: '«Не расслышал, повторите». Это тот же сигнал, что и вопросительный знак «?».' },
+    { id: 'AS', label: 'AS', code: '.-...', name: 'Подождите',
+      meaning: '«Подождите, я отвлёкся». Например, ответили другой станции или нужна пауза. Если пауза затянется (по ITU — больше десяти минут), надо сказать причину и срок.' },
+    { id: 'BT', label: 'BT ~ "="', code: '-...-', name: 'Разделитель',
+      meaning: '«Новая мысль, новый абзац». Отделяет части сообщения, как пустая строка. Часто записывают как «=».' },
+    { id: 'BK', label: 'BK', code: '-...-.-', name: 'Прерываю',
+      meaning: '«Стоп, у меня срочное». Вклиниваетесь в чужую идущую передачу. Нужен редко и только по делу.' },
+    { id: 'HH', label: 'HH', code: '........', name: 'Ошибка',
+      meaning: '«Я ошибся, сейчас исправлю». Восемь точек подряд, потом повторите последнее слово заново, правильно.' },
+    { id: 'AR', label: 'AR ~ "+"', code: '.-.-.', name: 'Конец передачи',
+      meaning: '«Я всё сказал». Ставят в конце своей передачи, например после общего вызова. Часто записывают как «+».' },
+    { id: 'SK', label: 'SK', code: '...-.-', name: 'Конец связи',
+      meaning: '«До свидания». Последний сигнал разговора, после него вы больше не передаёте. Тот же сигнал называют VA.' },
+    { id: 'CL', label: 'CL', code: '-.-. .-..', parts: ['-.-.', '.-..'], name: 'Ухожу из эфира (Clear)',
+      meaning: '«Закрываю станцию, не вызывайте меня». Отличие от SK: SK завершает разговор, CL означает, что вы совсем выключаетесь.' },
+    { id: 'SOS', label: 'SOS', code: '...---...', name: 'Сигнал бедствия',
+      meaning: '«Спасите!» Только при реальной угрозе жизни людей, судну или самолёту. В обычных ситуациях не использовать.' }
+  ];
+  referenceProsigns.forEach(function (e) { e.category = 'prosigns'; });
 
   /* ---------------- Q-коды ---------------- */
   const qcodes = [
@@ -491,6 +557,7 @@
   // Отрезки для передачи: Q-коды и сокращения идут по буквам, prosigns — слитно
   function partsOf(entry, alphabet) {
     if (!entry) return [];
+    if (entry.parts && entry.parts.length) return entry.parts.slice();
     if (entry.category === 'qcodes' || entry.category === 'abbreviations') {
       return String(entry.id).split('').map(function (ch) {
         return baseCode[ch] || '';
@@ -561,6 +628,7 @@
     punctuation: punctuation,
     punctuationPairs: punctuationPairs,
     prosigns: prosigns,
+    referenceProsigns: referenceProsigns,
     qcodes: qcodes,
     abbreviations: abbreviations,
     scenarios: scenarios,

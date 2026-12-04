@@ -172,16 +172,34 @@ app.whenReady().then(async function () {
       scenarios: D.scenarios.length,
       qth: D.codeOf(D.entryFor('QTH')),
       qthParts: D.partsOf(D.entryFor('QTH')),
-      sosParts: D.partsOf(D.entryFor('SOS'))
+      sosParts: D.partsOf(D.entryFor('SOS')),
+      referenceProsigns: D.referenceProsigns.length,
+      cqParts: D.partsOf(D.referenceProsigns.filter(function (e) { return e.id === 'CQ'; })[0]),
+      underscoreMnem: D.entryFor('_', 'punctuation').mnemRu,
+      dollarMnem: D.entryFor('$', 'punctuation').mnemRu,
+      ampMnem: D.entryFor('&', 'punctuation').mnemRu,
+      ampNote: D.entryFor('&', 'punctuation').note,
+      pairUnderscoreMnem: D.punctuationPairs.filter(function (p) { return p.latin === '_'; })[0].mnemRu,
+      pairDollarMnem: D.punctuationPairs.filter(function (p) { return p.latin === '$'; })[0].mnemRu,
+      pairAmpMnem: D.punctuationPairs.filter(function (p) { return p.latin === '&'; })[0].mnemRu
     };
   })()`);
   check('уроков 29', data.lessons === 29, data.lessons);
   check('ровно по 4 новых знака в уроке', data.maxNew === 4 && data.minNew === 4, { min: data.minNew, max: data.maxNew });
   check('старт с E, T, A, N', data.first.join(',') === 'E,T,A,N', data.first);
   check('в курсе нет дублей', data.totalCourse === data.uniqueCourse, data);
-  check('9 процедурных сигналов', data.prosigns === 9, data.prosigns);
+  check('9 процедурных сигналов в тренажёре', data.prosigns === 9, data.prosigns);
   check('QTH передаётся по буквам', data.qthParts.join('|') === '--.-|-|....' && data.qth === '--.--....', { parts: data.qthParts, code: data.qth });
   check('SOS — слитный сигнал', data.sosParts.length === 1 && data.sosParts[0] === '...---...', data.sosParts);
+  check('справочник: 16 процедурных сигналов', data.referenceProsigns === 16, data.referenceProsigns);
+  check('CQ в справочнике передаётся по буквам', data.cqParts.join('|') === '-.-.|--.-', data.cqParts);
+  check('мнемоника подчёркивания', data.underscoreMnem === 'ЮА / бе-ре-ГААА-ООО-ке-АААН', data.underscoreMnem);
+  check('мнемоника доллара', data.dollarMnem === 'СЬ', data.dollarMnem);
+  check('мнемоника амперсанда и пометка AS',
+    data.ampMnem === 'АС' && /AS/.test(data.ampNote) && /процедурн/i.test(data.ampNote), data);
+  check('мнемоники в строках справочника',
+    data.pairUnderscoreMnem === data.underscoreMnem && data.pairDollarMnem === data.dollarMnem &&
+    data.pairAmpMnem === data.ampMnem, data);
 
   const boot = await js(`({
     title: document.title,
@@ -193,6 +211,18 @@ app.whenReady().then(async function () {
     queueLen: AppCtx.getState().queue ? AppCtx.getState().queue.length : 0,
     queueUnique: AppCtx.getState().queue ? new Set(AppCtx.getState().queue.map(function (e) { return e.category + ':' + e.id; })).size : 0,
     goalHidden: !document.querySelector('#goalSel'),
+    groups: ['speed', 'tone', 'misc'].map(function (key) {
+      const btn = document.querySelector('[data-toggle="' + key + '"]');
+      const group = btn && btn.closest('.set-group');
+      const body = group && group.querySelector('.set-body');
+      return {
+        key: key,
+        exists: !!group,
+        collapsed: !!group && group.classList.contains('collapsed'),
+        expanded: btn && btn.getAttribute('aria-expanded'),
+        bodyHidden: !body || getComputedStyle(body).display === 'none'
+      };
+    }),
     errors: window.__morseErrors || []
   })`);
   check('4 карточки режимов', boot.modes === 4, boot.modes);
@@ -201,6 +231,9 @@ app.whenReady().then(async function () {
   check('статистика перенесена в левую панель', boot.statsInSidebar, boot.statsInSidebar);
   check('очередь сессии без повторов', boot.queueLen === 36 && boot.queueUnique === boot.queueLen, { len: boot.queueLen, unique: boot.queueUnique });
   check('режимы 1–2: цель ответов скрыта', boot.goalHidden, boot.goalHidden);
+  check('настройки: скорость, тон и тренировка свёрнуты по умолчанию',
+    boot.groups.every(function (g) { return g.exists && g.collapsed && g.expanded === 'false' && g.bodyHidden; }),
+    boot.groups);
   await shot('01-trainer.png');
 
   /* -------------------- 2. Режим 1: приём знака -------------------- */
@@ -427,6 +460,22 @@ app.whenReady().then(async function () {
   await shot('05-mode4-phrase.png');
 
   /* -------------------- 6. Настройки -------------------- */
+  await js(`document.querySelector('[data-toggle="speed"]').click(); true`);
+  await wait(200);
+  const groupOpen = await js(`(function () {
+    const btn = document.querySelector('[data-toggle="speed"]');
+    const group = btn.closest('.set-group');
+    const body = group.querySelector('.set-body');
+    return {
+      collapsed: group.classList.contains('collapsed'),
+      expanded: btn.getAttribute('aria-expanded'),
+      bodyVisible: getComputedStyle(body).display !== 'none',
+      rangeVisible: !!document.querySelector('#wpmRange') && getComputedStyle(document.querySelector('#wpmRange')).display !== 'none'
+    };
+  })()`);
+  check('настройки: группа скорости раскрывается по клику',
+    !groupOpen.collapsed && groupOpen.expanded === 'true' && groupOpen.bodyVisible && groupOpen.rangeVisible, groupOpen);
+
   await js(`(function () {
     const el = document.querySelector('#wpmRange');
     el.value = 24;
@@ -587,9 +636,19 @@ app.whenReady().then(async function () {
   const refTab = await ref.webContents.executeJavaScript(`({
     active: document.querySelector('.ref-tab.active').textContent,
     rows: document.querySelectorAll('.ref-table tbody tr').length,
-    play: document.querySelectorAll('.ref-table .mini-play').length
+    play: document.querySelectorAll('.ref-table .mini-play').length,
+    gaps: document.querySelectorAll('.ref-table .code i.gap').length,
+    rowHints: document.querySelectorAll('.ref-table .meaning em').length,
+    subtitle: document.querySelector('.ref-section p').textContent,
+    text: document.querySelector('.ref-table').textContent
   })`, true);
-  check('справочник: вкладка prosigns', refTab.active === 'Процедурные сигналы' && refTab.rows === 9 && refTab.play === 9, refTab);
+  check('справочник: вкладка prosigns', refTab.active === 'Процедурные сигналы' && refTab.rows === 16 && refTab.play === 16, refTab);
+  check('справочник: CQ/DE показаны с межбуквенным промежутком', refTab.gaps >= 2, refTab.gaps);
+  check('справочник: пояснение о слитной передаче только над таблицей',
+    refTab.rowHints === 0 && /Составные сигналы/.test(refTab.subtitle) && /CQ, DE, K и R/.test(refTab.subtitle), refTab.subtitle);
+  check('справочник: индивидуальные подсказки prosigns',
+    /Всем, всем, кто меня слышит/.test(refTab.text) && /Отвечайте только вы/.test(refTab.text) &&
+    /Спасите/.test(refTab.text), refTab.text.slice(0, 180));
   await shot('07-reference.png', ref);
   await ref.webContents.executeJavaScript(`document.querySelector('[data-tab="theory"]').click(); true`, true);
   await wait(300);
@@ -605,12 +664,18 @@ app.whenReady().then(async function () {
     mismatch: document.querySelectorAll('.ref-table tbody tr.mismatch').length,
     headers: Array.prototype.map.call(document.querySelectorAll('.ref-table thead th'), function (th) { return th.textContent; }),
     warn: !!document.querySelector('.warn-text'),
-    ruEmpty: document.querySelectorAll('.ref-table .na').length
+    ruEmpty: document.querySelectorAll('.ref-table .na').length,
+    mnemonics: Array.prototype.map.call(document.querySelectorAll('.ref-table tbody td.mnem'), function (td) { return td.textContent; }).join('|')
   })`, true);
   check('пунктуация: 19 строк соответствия', punct.rows === 19, punct);
   check('пунктуация: 5 несовпадений подсвечены', punct.mismatch === 5, punct.mismatch);
-  check('пунктуация: колонки латиница/кириллица', punct.headers.length === 5 && /Латиница/.test(punct.headers[0]) && /Кириллица/.test(punct.headers[1]), punct.headers);
+  check('пунктуация: колонки латиница/кириллица/мнемоника',
+    punct.headers.length === 5 && /Латиница/.test(punct.headers[0]) &&
+    /Кириллица/.test(punct.headers[1]) && punct.headers[3] === 'Мнемоника', punct.headers);
   check('пунктуация: пояснение о жёлтых строках', punct.warn, punct.warn);
+  check('пунктуация: в таблице показаны мнемоники',
+    /ЮА \/ бе-ре-ГААА-ООО-ке-АААН/.test(punct.mnemonics) &&
+    /СЬ/.test(punct.mnemonics) && /АС/.test(punct.mnemonics), punct.mnemonics.slice(0, 220));
   await shot('07b-punctuation.png', ref);
 
   /* -------------------- 9b. Язык кода и клавиатура пунктуации -------------------- */
@@ -655,6 +720,34 @@ app.whenReady().then(async function () {
     courseCyr['10'].codes[2] === '......' && courseCyr['10'].codes[3] === '.-.-.-', courseCyr['10']);
   check('курс: в кириллице восклицание с русским кодом',
     courseCyr['11'].labels[1] === '!' && courseCyr['11'].codes[1] === '--..--', courseCyr['11']);
+
+  const courseMnem = await js(`(function () {
+    const D = window.MORSE_DATA;
+    const st = MorseLearn._debugState();
+    const prog = MorseLearn._debugProgress();
+    const prevIndex = st.index;
+    const prevUnlock = prog.unlockAll;
+    prog.unlockAll = true;
+    const out = {};
+    ['_', '$', '&'].forEach(function (id) {
+      const idx = D.lessons.findIndex(function (l) {
+        return l.newEntries.some(function (e) { return e.id === id; });
+      });
+      const btn = document.querySelector('.lesson-btn[data-lesson="' + idx + '"]');
+      if (btn) btn.click();
+      const cards = Array.prototype.map.call(document.querySelectorAll('.new-symbol'), function (c) {
+        return { label: c.querySelector('.ns-label').textContent, mnem: c.querySelector('.ns-mnem').textContent };
+      });
+      out[id] = cards.filter(function (c) { return c.label === id; })[0] || cards[0];
+    });
+    st.index = prevIndex;
+    prog.unlockAll = prevUnlock;
+    MorseLearn.open();
+    return out;
+  })()`);
+  check('курс: новые мнемоники подчёркивания, доллара и амперсанда',
+    courseMnem['_'].mnem === 'ЮА / бе-ре-ГААА-ООО-ке-АААН' &&
+    courseMnem['$'].mnem === 'СЬ' && courseMnem['&'].mnem === 'АС', courseMnem);
 
   const punctCyr = await js(`(function () {
     const D = window.MORSE_DATA;
@@ -735,27 +828,37 @@ app.whenReady().then(async function () {
   await wait(800);
   const pkInfo = await js(`(function () {
     const kb = document.querySelector('#punctKeyboard');
-    const keys = kb ? kb.querySelectorAll('.pk-key').length : 0;
+    const keyEls = kb ? Array.prototype.slice.call(kb.querySelectorAll('.pk-key')) : [];
     const alt = kb ? kb.querySelectorAll('.pk-key.alt').length : 0;
-    const btn = kb && kb.querySelector('.pk-key');
+    const st = AppCtx.getState();
+    const target = st.question ? AppCtx.compactLabel(st.question.entry) : '';
+    const btn = keyEls.filter(function (k) { return k.dataset.punct === target; })[0] || keyEls[0];
     let filled = '';
     let picked = '';
+    let feedback = '';
+    let answered = false;
     if (btn) {
       picked = btn.dataset.punct;
       btn.click();
       filled = document.querySelector('#answerInput').value;
+      feedback = document.querySelector('#feedback').className;
+      answered = !!AppCtx.getState().answered;
     }
     return {
       visible: !!kb && !kb.hidden,
-      keys: keys,
+      keys: keyEls.length,
       alt: alt,
       filled: filled,
       picked: picked,
-      question: AppCtx.getState().question && AppCtx.getState().question.entry.category
+      target: target,
+      feedback: feedback,
+      answered: answered,
+      question: st.question && st.question.entry.category
     };
   })()`);
   check('пунктуация: виртуальная клавиатура показана', pkInfo.visible && pkInfo.question === 'punctuation' && pkInfo.keys === 18, pkInfo);
-  check('пунктуация: клавиша подставляет знак', !!pkInfo.picked && pkInfo.filled === pkInfo.picked, pkInfo);
+  check('пунктуация: клавиша подставляет и сразу проверяет ответ',
+    !!pkInfo.picked && pkInfo.filled === pkInfo.picked && pkInfo.answered && /ok/.test(pkInfo.feedback), pkInfo);
   await shot('10-punctuation-keyboard.png');
 
   await js(`(function () {

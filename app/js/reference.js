@@ -46,6 +46,7 @@
   function codeHtml(code, cls) {
     if (!code) return '';
     return '<span class="code ' + (cls || '') + '">' + String(code).split('').map(function (ch) {
+      if (ch === ' ') return '<i class="gap"></i>';
       return ch === '-' ? '<i class="dash"></i>' : '<i></i>';
     }).join('') + '</span>';
   }
@@ -94,8 +95,10 @@
   ];
 
   const registry = {};
+  const prosignList = D.referenceProsigns || D.prosigns;
   ['letters', 'digits', 'punctuation', 'prosigns', 'qcodes', 'abbreviations'].forEach(function (cat) {
-    D[cat].forEach(function (e, i) { registry[cat + ':' + i] = e; });
+    const list = cat === 'prosigns' ? prosignList : D[cat];
+    list.forEach(function (e, i) { registry[cat + ':' + i] = e; });
   });
   (D.punctuationPairs || []).forEach(function (p, i) { registry['pairs:' + i] = p; });
 
@@ -126,7 +129,7 @@
     if (!query) return true;
     const q = norm(query).trim();
     const bits = [p.latin, p.cyr, p.latinName, p.cyrName, p.latinCode, p.cyrCode,
-      codeText(p.latinCode), codeText(p.cyrCode), p.note];
+      codeText(p.latinCode), codeText(p.cyrCode), p.mnemRu, p.cyrMnemRu, p.note];
     return norm(bits.filter(Boolean).join(' ')).indexOf(q) !== -1;
   }
 
@@ -200,11 +203,15 @@
         codes += '<div class="code-line"><span class="code-tag">рус.</span>' + codeHtml(p.cyrCode, 'lg') + '</div>';
       }
       if (!codes) codes = '<span class="na">—</span>';
+      const cyrMnem = p.cyrMnemRu && p.cyrMnemRu !== p.mnemRu
+        ? '<em>рус.: ' + escapeHtml(p.cyrMnemRu) + '</em>'
+        : '';
+      const mnem = escapeHtml(p.mnemRu || '—') + cyrMnem;
       return '<tr class="' + (p.match ? '' : 'mismatch') + '">' +
         '<td class="sym">' + latinCell + '</td>' +
         '<td class="sym">' + cyrCell + '</td>' +
         '<td class="code-cell">' + codes + '</td>' +
-        '<td class="mnem">' + escapeHtml(p.note || 'Знак и код совпадают.') + '</td>' +
+        '<td class="mnem">' + mnem + '</td>' +
         '<td class="play-cell">' + (p.code ? playBtn('pairs:' + idx) : '') + '</td>' +
         '</tr>';
     });
@@ -213,23 +220,26 @@
       'Слева — международный стандарт ITU, справа — русская традиция. ' +
       '<b class="warn-text">Жёлтым выделены строки, где знак или его код не совпадают.</b> ' +
       'В эфире с иностранными корреспондентами используйте ITU.',
-      table(['Латиница (ITU)', 'Кириллица (рус.)', 'Код', 'Примечание'], rows));
+      table(['Латиница (ITU)', 'Кириллица (рус.)', 'Код', 'Мнемоника'], rows));
   }
 
   function prosignsSection() {
-    const rows = D.prosigns.filter(function (e) { return matchEntry(e); }).map(function (e) {
-      const idx = D.prosigns.indexOf(e);
+    const rows = prosignList.filter(function (e) { return matchEntry(e); }).map(function (e) {
+      const idx = prosignList.indexOf(e);
+      const code = e.parts ? e.parts.join(' ') : e.code;
       return [
-        '<td class="sym">' + escapeHtml(e.id) + '<small>' + escapeHtml(e.name) + '</small></td>',
-        '<td class="code-cell">' + codeHtml(e.code, 'lg') + '</td>',
-        '<td class="meaning">' + escapeHtml(e.meaning) + '<em style="color:var(--dim);display:block;font-size:11px;margin-top:2px">Передаётся слитно, без пауз между буквами.</em></td>',
+        '<td class="sym">' + escapeHtml(e.label || e.id) + '<small>' + escapeHtml(e.name) + '</small></td>',
+        '<td class="code-cell">' + codeHtml(code, 'lg') + '</td>',
+        '<td class="meaning">' + escapeHtml(e.meaning) + '</td>',
         '<td class="play-cell">' + playBtn('prosigns:' + idx) + '</td>'
       ];
     });
     if (!rows.length) return '';
     return section('Процедурные сигналы (prosigns)',
-      'Служебные слова эфира. Передаются слитно, как один знак.',
-      table(['Сигнал', 'Код', 'Значение'], rows));
+      'Служебные слова эфира. Составные сигналы (AR, SK, BT, KN, AS, CL, KA, BK, IMI, VE, HH, SOS) ' +
+      'передаются слитно, как один знак, без пауз между буквами. ' +
+      'CQ, DE, K и R передаются как обычные буквы, с обычными паузами.',
+      table(['Сигнал', 'Код', 'Когда и как использовать'], rows));
   }
 
   function qcodesSection() {
