@@ -179,6 +179,14 @@ app.whenReady().then(async function () {
       dollarMnem: D.entryFor('$', 'punctuation').mnemRu,
       ampMnem: D.entryFor('&', 'punctuation').mnemRu,
       ampNote: D.entryFor('&', 'punctuation').note,
+      yaMnem: D.entryFor('YA').mnemRu,
+      hardMnem: D.entryFor('HARD').mnemRu,
+      sevenMnem: D.entryFor('7').mnemRu,
+      latinCommaMnem: D.entryFor(',', 'punctuation').mnemRu,
+      pairCommaBang: (function () {
+        const p = D.punctuationPairs.filter(function (x) { return x.latin === ',' && x.cyr === '!'; })[0];
+        return p ? { mnemRu: p.mnemRu, cyrMnemRu: p.cyrMnemRu } : null;
+      })(),
       pairUnderscoreMnem: D.punctuationPairs.filter(function (p) { return p.latin === '_'; })[0].mnemRu,
       pairDollarMnem: D.punctuationPairs.filter(function (p) { return p.latin === '$'; })[0].mnemRu,
       pairAmpMnem: D.punctuationPairs.filter(function (p) { return p.latin === '&'; })[0].mnemRu,
@@ -216,6 +224,16 @@ app.whenReady().then(async function () {
     data.punctMnem.dash === 'чёёр-точ-ку-мне-да-ваай / чёёр-точ-ку-ты-пи-шии / даай-ти-ре-де-фис-наам' &&
     data.punctMnem.slash === 'дробь-здесь-пред-ставь-те' &&
     data.punctMnem.close === 'скооб-ку-стаавь-скооб-ку-стаавь', data.punctMnem);
+  check('мнемоники Я, Ъ и 7',
+    data.yaMnem === 'я-МААЛ-я-МААЛ' &&
+    data.hardMnem === 'твЁЁр-дЫЫй не мЯЯг-кИИй' &&
+    data.sevenMnem === 'ДА-ДА-се-ме-ри',
+    { ya: data.yaMnem, hard: data.hardMnem, seven: data.sevenMnem });
+  check('пунктуация: общая мнемоника для «,» ITU и «!» рус.',
+    data.latinCommaMnem === 'ОО-НАА-вос-кли-ЦАА-ЛАА' &&
+    data.pairCommaBang && data.pairCommaBang.mnemRu === 'ОО-НАА-вос-кли-ЦАА-ЛАА' &&
+    data.pairCommaBang.cyrMnemRu === 'ОО-НАА-вос-кли-ЦАА-ЛАА',
+    { latin: data.latinCommaMnem, pair: data.pairCommaBang });
 
   const boot = await js(`({
     title: document.title,
@@ -733,6 +751,18 @@ app.whenReady().then(async function () {
     /Всем, всем, кто меня слышит/.test(refTab.text) && /Отвечайте только вы/.test(refTab.text) &&
     /Спасите/.test(refTab.text), refTab.text.slice(0, 180));
   await shot('07-reference.png', ref);
+
+  await ref.webContents.executeJavaScript(`document.querySelector('[data-tab="letters"]').click(); true`, true);
+  await wait(300);
+  const refLetters = await ref.webContents.executeJavaScript(`document.querySelector('.ref-table').textContent`, true);
+  check('справочник: новые напевы Я и Ъ',
+    /я-МААЛ-я-МААЛ/.test(refLetters) && /твЁЁр-дЫЫй не мЯЯг-кИИй/.test(refLetters), refLetters.slice(0, 220));
+
+  await ref.webContents.executeJavaScript(`document.querySelector('[data-tab="digits"]').click(); true`, true);
+  await wait(300);
+  const refDigits = await ref.webContents.executeJavaScript(`document.querySelector('.ref-table').textContent`, true);
+  check('справочник: напев цифры 7', /ДА-ДА-се-ме-ри/.test(refDigits), refDigits.slice(0, 160));
+
   await ref.webContents.executeJavaScript(`document.querySelector('[data-tab="theory"]').click(); true`, true);
   await wait(300);
   const theory = await ref.webContents.executeJavaScript(`({ cards: document.querySelectorAll('.theory-card').length, tables: document.querySelectorAll('.timing-table').length })`, true);
@@ -766,6 +796,9 @@ app.whenReady().then(async function () {
     /чёёр-точ-ку-мне-да-ваай/.test(punct.mnemonics) &&
     /дробь-здесь-пред-ставь-те/.test(punct.mnemonics) &&
     /скооб-ку-стаавь-скооб-ку-стаавь/.test(punct.mnemonics), punct.mnemonics);
+  check('пунктуация: у «,» ITU и «!» рус. одна общая мнемоника',
+    !/КОМ-МА/.test(punct.mnemonics) &&
+    (punct.mnemonics.match(/ОО-НАА-вос-кли-ЦАА-ЛАА/g) || []).length === 1, punct.mnemonics);
   await shot('07b-punctuation.png', ref);
 
   /* -------------------- 9b. Язык кода и клавиатура пунктуации -------------------- */
