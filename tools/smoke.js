@@ -183,6 +183,7 @@ app.whenReady().then(async function () {
       hardMnem: D.entryFor('HARD').mnemRu,
       sevenMnem: D.entryFor('7').mnemRu,
       latinCommaMnem: D.entryFor(',', 'punctuation').mnemRu,
+      ituDotMnem: D.entryFor('.', 'punctuation').mnemRu,
       pairCommaBang: (function () {
         const p = D.punctuationPairs.filter(function (x) { return x.latin === ',' && x.cyr === '!'; })[0];
         return p ? { mnemRu: p.mnemRu, cyrMnemRu: p.cyrMnemRu } : null;
@@ -219,7 +220,8 @@ app.whenReady().then(async function () {
   check('мнемоники пунктуации: !, ,, .',
     data.punctMnem.bang === 'ОО-НАА-вос-кли-ЦАА-ЛАА' &&
     data.punctMnem.comma === 'я ВААМ за-ПЯЯ-та-ЯЯ' &&
-    data.punctMnem.dot === 'то-чеч-ка то-чеч-ка', data.punctMnem);
+    data.punctMnem.dot === 'то-чеч-ка то-чеч-ка' &&
+    data.ituDotMnem === 'и-СТООП и-СТООП и-СТООП', data.punctMnem);
   check('мнемоники пунктуации: -, /, )',
     data.punctMnem.dash === 'чёёр-точ-ку-мне-да-ваай / чёёр-точ-ку-ты-пи-шии / даай-ти-ре-де-фис-наам' &&
     data.punctMnem.slash === 'дробь-здесь-пред-ставь-те' &&
@@ -229,9 +231,9 @@ app.whenReady().then(async function () {
     data.hardMnem === 'твЁЁр-дЫЫй не мЯЯг-кИИй' &&
     data.sevenMnem === 'ДА-ДА-се-ме-ри',
     { ya: data.yaMnem, hard: data.hardMnem, seven: data.sevenMnem });
-  check('пунктуация: общая мнемоника для «,» ITU и «!» рус.',
-    data.latinCommaMnem === 'ОО-НАА-вос-кли-ЦАА-ЛАА' &&
-    data.pairCommaBang && data.pairCommaBang.mnemRu === 'ОО-НАА-вос-кли-ЦАА-ЛАА' &&
+  check('пунктуация: у «,» ITU новый напев, у «!» рус. — свой',
+    data.latinCommaMnem === 'ЭЭ-ТОО за-пя-ТАА-ЯЯ / II-ТUU за-пя-ТАА-ЯЯ' &&
+    data.pairCommaBang && data.pairCommaBang.mnemRu === data.latinCommaMnem &&
     data.pairCommaBang.cyrMnemRu === 'ОО-НАА-вос-кли-ЦАА-ЛАА',
     { latin: data.latinCommaMnem, pair: data.pairCommaBang });
 
@@ -793,12 +795,15 @@ app.whenReady().then(async function () {
     /ОО-НАА-вос-кли-ЦАА-ЛАА/.test(punct.mnemonics) &&
     /я ВААМ за-ПЯЯ-та-ЯЯ/.test(punct.mnemonics) &&
     /то-чеч-ка то-чеч-ка/.test(punct.mnemonics) &&
+    /и-СТООП и-СТООП и-СТООП/.test(punct.mnemonics) &&
+    /ЭЭ-ТОО за-пя-ТАА-ЯЯ/.test(punct.mnemonics) &&
+    /II-ТUU за-пя-ТАА-ЯЯ/.test(punct.mnemonics) &&
     /чёёр-точ-ку-мне-да-ваай/.test(punct.mnemonics) &&
     /дробь-здесь-пред-ставь-те/.test(punct.mnemonics) &&
     /скооб-ку-стаавь-скооб-ку-стаавь/.test(punct.mnemonics), punct.mnemonics);
-  check('пунктуация: у «,» ITU и «!» рус. одна общая мнемоника',
+  check('пунктуация: ITU-запятая и русское «!» показаны отдельно',
     !/КОМ-МА/.test(punct.mnemonics) &&
-    (punct.mnemonics.match(/ОО-НАА-вос-кли-ЦАА-ЛАА/g) || []).length === 1, punct.mnemonics);
+    /рус\.: ОО-НАА-вос-кли-ЦАА-ЛАА/.test(punct.mnemonics), punct.mnemonics);
   await shot('07b-punctuation.png', ref);
 
   /* -------------------- 9b. Язык кода и клавиатура пунктуации -------------------- */
