@@ -29,7 +29,7 @@
     autoPlay: true,
     hintCode: false,
     strict: false,
-    scenarios: ['call', 'qso', 'close'],
+    scenarios: ['minimum', 'call', 'qso', 'close'],
     sessionGoal: 20
   };
 
@@ -108,7 +108,8 @@
     1: { num: '01', title: 'Приём · знаки', sub: 'Слушайте одиночный знак и вводите его' },
     2: { num: '02', title: 'Передача · знаки', sub: 'Передайте знак ключом в заданном темпе' },
     3: { num: '03', title: 'Приём · радиообмен', sub: 'Сигналы, Q-коды и фразы в сценариях' },
-    4: { num: '04', title: 'Передача · радиообмен', sub: 'Передайте фразу по правилам эфира' }
+    4: { num: '04', title: 'Передача · радиообмен', sub: 'Передайте фразу по правилам эфира' },
+    5: { num: '05', title: 'Диалог · QSO', sub: 'Пошаговое QSO: приём, передача и порядок сигналов' }
   };
 
   const state = {
@@ -119,6 +120,7 @@
     evaluated: false,
     questionStart: 0,
     scenarioId: null,
+    dialog: null,
     phraseIndex: 0,
     phraseChecked: false,
     keyDown: false,
@@ -381,55 +383,89 @@
     return pool;
   }
 
-  /* ---- Виртуальная клавиатура знаков препинания ---- */
-  function punctKeyMarkup(sym, name, altLabel, code) {
+  /* ---- Виртуальная клавиатура знаков, сигналов и Q-кодов ---- */
+  function punctKeyMarkup(sym, name, altLabel, code, hint) {
     return '<button type="button" class="pk-key' + (altLabel ? ' alt' : '') + '" data-punct="' + escapeHtml(sym) + '"' +
-      ' title="' + escapeHtml((name || sym) + ' · код ' + codeText(code)) + '">' +
+      ' title="' + escapeHtml(hint || ((name || sym) + (code ? ' · код ' + codeText(code) : ''))) + '">' +
       '<span class="pk-sym">' + escapeHtml(sym) + '</span>' +
       '<span class="pk-name">' + escapeHtml(altLabel || name || '') + '</span>' +
+      (code ? '<span class="pk-code">' + escapeHtml(codeText(code)) + '</span>' : '') +
       '</button>';
+  }
+
+  function keyboardHead(cat) {
+    if (cat === 'punctuation') {
+      return '<b>Виртуальная клавиатура</b><span>Один код Морзе может означать разные знаки в ITU и русской традиции — подойдёт любой.</span>';
+    }
+    if (cat === 'prosigns') {
+      return '<b>Процедурные сигналы</b><span>Передаются слитно. Нажмите сигнал, чтобы подставить его в ответ; в подсказке — когда он нужен.</span>';
+    }
+    return '<b>Q-коды</b><span>Передаются по буквам. Нажмите код, чтобы подставить его в ответ; в подсказке — вопрос и значение.</span>';
+  }
+
+  function keyboardInner(entries, cat) {
+    const keys = [];
+    const seen = {};
+    function add(sym, name, alt, code, hint) {
+      if (!sym || seen[sym]) return;
+      seen[sym] = true;
+      keys.push(punctKeyMarkup(sym, name, alt || '', code, hint));
+    }
+
+    if (cat === 'punctuation') {
+      entries.forEach(function (e) {
+        add(D.labelOf(e, settings.alphabet) || e.id, e.name, '', codeOf(e));
+      });
+      const codes = {};
+      entries.forEach(function (e) { codes[codeOf(e)] = true; });
+      const altLabel = settings.alphabet === 'cyr' ? 'лат.' : 'рус.';
+      (D.punctuationPairs || []).forEach(function (p) {
+        const code = settings.alphabet === 'cyr' ? (p.cyrCode || p.latinCode) : (p.latinCode || p.cyrCode);
+        if (!code || !codes[code]) return;
+        const candidates = settings.alphabet === 'cyr' ? [[p.latin, p.latinName]] : [[p.cyr, p.cyrName]];
+        candidates.forEach(function (pair) { add(pair[0], pair[1], altLabel, code); });
+      });
+    } else {
+      entries.forEach(function (e) {
+        const label = D.labelOf(e, settings.alphabet) || e.id;
+        const hint = [label, e.name, e.meaning || e.question || ''].filter(Boolean).join(' · ');
+        add(label, e.name || '', '', entryKeyCode(e), hint);
+      });
+    }
+
+    if (!keys.length) return '';
+    return '<div class="pk-head">' + keyboardHead(cat) + '</div><div class="pk-keys">' + keys.join('') + '</div>';
   }
 
   function punctuationKeyboardMarkup(opts) {
     opts = opts || {};
-    const entries = opts.entries || (settings.categories.punctuation ? poolForCategory('punctuation') : []);
-    if (!entries.length) return '';
-    const codes = {};
-    const seen = {};
-    entries.forEach(function (e) {
-      codes[codeOf(e)] = true;
-      seen[D.labelOf(e, settings.alphabet) || e.id] = true;
-    });
-    const keys = entries.map(function (e) {
-      return punctKeyMarkup(D.labelOf(e, settings.alphabet) || e.id, e.name, '', codeOf(e));
-    });
-    const altLabel = settings.alphabet === 'cyr' ? 'лат.' : 'рус.';
-    (D.punctuationPairs || []).forEach(function (p) {
-      const code = settings.alphabet === 'cyr' ? (p.cyrCode || p.latinCode) : (p.latinCode || p.cyrCode);
-      if (!code || !codes[code]) return;
-      const candidates = settings.alphabet === 'cyr'
-        ? [[p.latin, p.latinName]]
-        : [[p.cyr, p.cyrName]];
-      candidates.forEach(function (pair) {
-        const sym = pair[0];
-        if (!sym || seen[sym]) return;
-        seen[sym] = true;
-        keys.push(punctKeyMarkup(sym, pair[1], altLabel, code));
-      });
-    });
-    return '<div class="punct-keyboard" id="' + (opts.id || 'punctKeyboard') + '"' +
-      (opts.hidden === false ? '' : ' hidden') + '>' +
-      '<div class="pk-head"><b>Виртуальная клавиатура</b>' +
-      '<span>Один код Морзе может означать разные знаки в ITU и русской традиции — подойдёт любой.</span></div>' +
-      '<div class="pk-keys">' + keys.join('') + '</div>' +
-      '</div>';
+    const id = opts.id || 'punctKeyboard';
+    if (!opts.entries || !opts.entries.length) {
+      return '<div class="punct-keyboard" id="' + id + '" hidden></div>';
+    }
+    const cat = opts.entries[0].category || 'punctuation';
+    return '<div class="punct-keyboard" id="' + id + '"' + (opts.hidden === false ? '' : ' hidden') + '>' +
+      keyboardInner(opts.entries, cat) + '</div>';
+  }
+
+  function entryKeyCode(entry) {
+    const parts = D.partsOf(entry, settings.alphabet);
+    return parts.map(function (p) { return codeText(p); }).join(' ');
   }
 
   function updatePunctKeyboard() {
     const kb = $('#punctKeyboard');
     if (!kb) return;
     const entry = state.question && state.question.entry;
-    kb.hidden = !entry || entry.category !== 'punctuation';
+    const cat = entry && (entry.category === 'punctuation' || entry.category === 'prosigns' || entry.category === 'qcodes')
+      ? entry.category
+      : null;
+    if (!cat) { kb.hidden = true; return; }
+    const entries = settings.categories[cat] ? poolForCategory(cat) : [];
+    const html = keyboardInner(entries, cat);
+    if (!html) { kb.hidden = true; return; }
+    kb.innerHTML = html;
+    kb.hidden = false;
   }
 
   /* ---- Очередь сессии для режимов 1–2: знаки без повторов ---- */
@@ -592,7 +628,7 @@
     if (timeMs && isFinite(timeMs)) s.times.push(timeMs);
     s.results.push(!!ok);
     if (s.results.length > 60) s.results.shift();
-    if (state.mode >= 3 && s.answered === s.goal) {
+    if (state.mode >= 3 && state.mode !== 5 && s.answered === s.goal) {
       const acc = Math.round(100 * s.correct / Math.max(1, s.answered));
       later(function () { toast('Сессия завершена: ' + acc + '% точности. «Новая сессия» — начать заново.'); }, 600);
     }
@@ -650,6 +686,7 @@
     state.phraseIndex = 0;
     state.phraseChecked = false;
     state.scenarioId = null;
+    state.dialog = mode === 5 ? freshDialog() : null;
     state.session = freshSession();
     state.queue = null;
     state.queueTotal = 0;
@@ -719,7 +756,13 @@
 
   /* ================= Клавиатура (прямой ключ) ================= */
   function handleKeyDown() {
-    if (state.mode !== 2 && state.mode !== 4) return;
+    if (state.mode !== 2 && state.mode !== 4 && state.mode !== 5) return;
+    if (state.mode === 5) {
+      const d = ensureDialog();
+      const t = qsoTemplateById(d.templateId);
+      const step = t && t.steps[d.stepIndex];
+      if (!step || !dialogIsLearner(step)) return;
+    }
     if (state.sessionDone || !$('#keyPad')) return;
     if (state.keyDown) return;
     if (state.evaluated) resetAttempt();
@@ -742,9 +785,7 @@
     if (pad) pad.classList.remove('active');
     updateLive();
     scheduleEval(state.mode === 2 ? 2200 : 6000);
-  }
-
-  function resetAttempt() {
+  }  function resetAttempt() {
     keyer.reset();
     state.evaluated = false;
     state.keyDown = false;
@@ -843,6 +884,30 @@
       keyer.reset();
       state.keyDown = false;
       if (ok && settings.autoNext) later(nextTransmit, 3200);
+      return;
+    }
+
+    if (state.mode === 5) {
+      const d = ensureDialog();
+      const t = qsoTemplateById(d.templateId);
+      if (!t) return;
+      const step = t.steps[d.stepIndex];
+      if (!step || !dialogIsLearner(step)) return;
+      const target = dialogStepText(step);
+      const ok = phraseMatches(target, decoded.text);
+      d.checked = true;
+      d.ok = ok;
+      recordResult(ok, null);
+      const diff = $('#diffBox');
+      if (diff) diff.innerHTML = diffTokens(target, decoded.text);
+      showFeedback(ok ? 'ok' : 'err', ok ? 'Передача принята верно' : 'Есть расхождения',
+        'Эталон: <b>' + escapeHtml(target) + '</b><br>Передано: <b>' + escapeHtml(decoded.text || '—') + '</b>' +
+        (ok ? '<br><span class="muted">Позывные повторяются в начале каждой передачи, а сведения — один раз.</span>'
+          : '<br><span class="muted">Сброс — повторить · Enter — следующий шаг</span>'));
+      keyer.reset();
+      state.keyDown = false;
+      updateDialogFoot();
+      if (ok && settings.autoNext) later(dialogNext, 2600);
     }
   }
 
@@ -873,8 +938,8 @@
       '<div class="modal-body">' +
       '<div class="theory-grid">' +
       '<div class="theory-card"><h3>Что внутри</h3><ul>' +
-      '<li>4 режима тренировки: приём и передача одиночных знаков, приём и передача радиообмена.</li>' +
-      '<li>Курс с нуля: 29 уроков по 4 новых знака, старт с Е и Т.</li>' +
+      '<li>5 режимов тренировки: приём и передача одиночных знаков, приём и передача радиообмена, диалог QSO.</li>' +
+      '<li>Курс с нуля: 36 уроков, старт с Е и Т; в уроке только знаки его категории.</li>' +
       '<li>Отдельное окно-справочник: буквы, цифры, пунктуация, процедурные сигналы, Q-коды, сокращения, сценарии.</li>' +
       '<li>Гибкие категории и выбор отдельных знаков, Farnsworth, тон и громкость.</li></ul></div>' +
       '<div class="theory-card"><h3>Горячие клавиши</h3><ul>' +
@@ -885,7 +950,7 @@
       '<div class="theory-card"><h3>Тайминг</h3><p>Точка — 1 единица, тире — 3, пауза внутри знака — 1, между знаками — 3, между словами — 7. Единица = 1200 / WPM мс. Farnsworth сохраняет скорость знаков, растягивая паузы между ними.</p></div>' +
       '<div class="theory-card"><h3>Данные</h3><p>Коды и мнемоники взяты из материалов проекта (Notes): международная и русская азбука, ITU-тайминг, процедурные сигналы, Q-коды, сокращения и практические правила радиообмена. Всё работает офлайн, прогресс хранится локально.</p></div>' +
       '</div></div>' +
-      '<div class="modal-foot"><span class="muted" style="font-size:11px;color:var(--dim)">Morse Lab v1.0.2 · Windows 11</span>' +
+      '<div class="modal-foot"><span class="muted" style="font-size:11px;color:var(--dim)">Morse Lab v1.0.3 · Windows 11</span>' +
       '<button class="btn primary small" data-act="closeModal">Понятно</button></div>'
     );
   }
@@ -971,8 +1036,26 @@
       '</div>';
   }
 
+  function dialogTemplateGroupMarkup() {
+    const current = state.dialog ? state.dialog.templateId : null;
+    return '<div class="set-group">' +
+      '<div class="set-group-title">Шаблоны QSO</div>' +
+      '<div class="cat-list">' +
+      qsoTemplateList().map(function (t) {
+        const on = t.id === current;
+        return '<div class="cat-item' + (on ? ' on' : '') + '" data-tpl="' + t.id + '">' +
+          '<span class="cat-check"></span>' +
+          '<span class="cat-name">' + escapeHtml(t.title) + '<br><small style="color:var(--dim);font-size:10.5px">' +
+          escapeHtml(t.level) + ' · ' + t.steps.length + ' шагов</small></span>' +
+          '</div>';
+      }).join('') +
+      '</div>' +
+      '<div class="hint-line">Шаблон и роль можно сменить и над диалогом. Шаги идут в правильном порядке эфира.</div>' +
+      '</div>';
+  }
+
   function miscGroupMarkup() {
-    const receive = state.mode === 1 || state.mode === 3;
+    const receive = state.mode === 1 || state.mode === 3 || state.mode === 5;
     const single = state.mode === 1 || state.mode === 2;
     const phraseMode = state.mode >= 3;
     let html = '';
@@ -983,7 +1066,7 @@
           return '<option value="' + n + '"' + (settings.repeats === n ? ' selected' : '') + '>' + n + '</option>';
         }).join('') + '</select></div>';
     }
-    if (phraseMode) {
+    if (phraseMode && state.mode !== 5) {
       html += '<div class="set-row"><span class="set-label">Длина сессии</span>' +
         '<select class="select" id="goalSel" style="height:30px">' +
         [10, 20, 30, 50].map(function (n) {
@@ -1019,7 +1102,8 @@
       (phraseMode ? 'Радиообмен' : 'Знаки') + '</span></div>';
     html += speedGroupMarkup();
     html += toneGroupMarkup();
-    if (phraseMode) html += scenarioGroupMarkup();
+    if (state.mode === 5) html += dialogTemplateGroupMarkup();
+    else if (phraseMode) html += scenarioGroupMarkup();
     else html += categoryGroupMarkup();
     html += miscGroupMarkup();
     panel.innerHTML = html;
@@ -1214,6 +1298,20 @@
         }
       });
     });
+
+    $$('[data-tpl]', panel).forEach(function (row) {
+      row.addEventListener('click', function () {
+        const id = row.dataset.tpl;
+        const t = qsoTemplateById(id);
+        if (!t) return;
+        state.dialog = freshDialog();
+        state.dialog.templateId = id;
+        state.dialog.values = Object.assign({}, t.defaults);
+        state.evaluated = false;
+        renderSettings();
+        renderStage5();
+      });
+    });
   }
 
   function updateStageSpeedMeta() {
@@ -1351,6 +1449,7 @@
     else if (state.mode === 2) renderStage2();
     else if (state.mode === 3) renderStage3();
     else if (state.mode === 4) renderStage4();
+    else if (state.mode === 5) renderStage5();
   }
 
   function renderEmptyPool() {
@@ -1448,17 +1547,6 @@
     $('#playBtn').addEventListener('click', function () {
       audio.prime();
       playCurrent1();
-    });
-    $$('[data-punct]', stage).forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        const input = $('#answerInput');
-        if (!input) return;
-        input.value = btn.dataset.punct;
-        input.focus();
-        input.dispatchEvent(new Event('input', { bubbles: true }));
-        // Клавиша сразу отправляет ответ: отдельное нажатие «Проверить» не нужно.
-        if (!state.answered) checkAnswer1();
-      });
     });
 
     newQuestion1(true);
@@ -1701,6 +1789,533 @@
     if (counter) counter.innerHTML = 'Передано <b>' + done + '</b> из <b>' + total + '</b>';
     const score = $('#qScore');
     if (score) score.innerHTML = 'Осталось <b>' + left + '</b> · точность <b>' + accuracy() + '%</b> · серия <b>' + s.streak + '</b>';
+  }
+
+  /* ---------------- Режим 5: диалог QSO ---------------- */
+  const DLG_LABELS = {
+    aCall: 'Позывной A', bCall: 'Позывной B',
+    aName: 'Имя A', bName: 'Имя B',
+    aQth: 'QTH A', bQth: 'QTH B',
+    aRst: 'RST A', bRst: 'RST B',
+    aRig: 'Аппарат A', bRig: 'Аппарат B',
+    aAnt: 'Антенна A', bAnt: 'Антенна B',
+    aPwr: 'Мощность A', bPwr: 'Мощность B',
+    aWx: 'Погода A', bWx: 'Погода B',
+    aSerial: 'Номер A', bSerial: 'Номер B'
+  };
+
+  const DLG_RANDOM = {
+    calls: ['R1ABC', 'UA3XYZ', 'RW9DX', 'RA6LFE', 'UA1ZZ', 'R3DDD', 'UA4WQ', 'RZ9AA'],
+    namesA: ['ИВАН', 'ПЁТР', 'СЕРГЕЙ', 'МИХАИЛ', 'АНДРЕЙ', 'АЛЕКСЕЙ'],
+    namesB: ['ОЛЕГ', 'ДМИТРИЙ', 'НИКОЛАЙ', 'ПАВЕЛ', 'ВИКТОР', 'ЮРИЙ'],
+    qthA: ['МОСКВА', 'ТВЕРЬ', 'КАЗАНЬ', 'СОЧИ', 'ПСКОВ', 'ОРЁЛ'],
+    qthB: ['ТУЛА', 'СПБ', 'ОМСК', 'УФА', 'КУРСК', 'ТОМСК'],
+    rigsA: ['IC7300', 'FT991', 'KX3', 'TS590'],
+    rigsB: ['FT891', 'IC718', 'G90', 'TS480'],
+    antsA: ['DIPOLE', 'VERTICAL', 'LW', 'YAGI'],
+    antsB: ['WIRE', 'GP', 'DP', 'INV V'],
+    wx: ['SUNNY 22C', 'CLOUDY 18C', 'RAIN 12C', 'WINDY 15C', 'CLEAR 25C']
+  };
+
+  function qsoTemplateList() { return D.qsoTemplates || []; }
+
+  function qsoTemplateById(id) {
+    return qsoTemplateList().filter(function (t) { return t.id === id; })[0] || null;
+  }
+
+  function freshDialog() {
+    const t = qsoTemplateById('minimum') || qsoTemplateList()[0];
+    return {
+      templateId: t ? t.id : null,
+      stepIndex: 0,
+      learner: 'a',
+      values: t ? Object.assign({}, t.defaults) : {},
+      checked: false,
+      ok: false,
+      input: '',
+      finished: false
+    };
+  }
+
+  function ensureDialog() {
+    if (!state.dialog) state.dialog = freshDialog();
+    let t = qsoTemplateById(state.dialog.templateId);
+    if (!t) {
+      state.dialog.templateId = qsoTemplateList()[0] ? qsoTemplateList()[0].id : null;
+      t = qsoTemplateById(state.dialog.templateId);
+      if (t) state.dialog.values = Object.assign({}, t.defaults);
+    }
+    return state.dialog;
+  }
+
+  function dialogRender(text) {
+    const d = ensureDialog();
+    return String(text || '').replace(/\{(\w+)\}/g, function (m, key) {
+      return d.values[key] == null ? m : String(d.values[key]);
+    });
+  }
+
+  function dialogStepText(step) { return dialogRender(step && step.text); }
+  function dialogStepRu(step) { return dialogRender(step && step.ru); }
+
+  function dialogIsLearner(step) {
+    const d = ensureDialog();
+    return !!step && step.from === d.learner;
+  }
+
+  function dialogStation(role) {
+    const d = ensureDialog();
+    const call = role === 'a' ? d.values.aCall : d.values.bCall;
+    const mine = role === d.learner;
+    return (role === 'a' ? 'A' : 'B') + ' · ' + (call || '—') + (mine ? ' · вы' : ' · корреспондент');
+  }
+
+  function repeatBadge(rep) {
+    if (rep === 'over') return '<span class="badge good">в каждой передаче</span>';
+    if (rep === 'end') return '<span class="badge warn">только в конце</span>';
+    return '<span class="badge ghost">один раз</span>';
+  }
+
+  function dialogPhases(t) {
+    const out = [];
+    t.steps.forEach(function (s) {
+      if (out.indexOf(s.phase) === -1) out.push(s.phase);
+    });
+    return out;
+  }
+
+  function dialogRuleMarkup() {
+    return '<details class="dlg-rules">' +
+      '<summary>Что повторять, а что — нет</summary>' +
+      '<div class="dlg-rules-body">' +
+      '<div><b>Повторяется в каждой передаче</b><ul>' +
+      '<li><code>[позывной корреспондента] DE [ваш позывной]</code> — идентификация в начале.</li>' +
+      '<li><code>K</code> или <code>KN</code> — приглашение к ответу в конце.</li></ul></div>' +
+      '<div><b>Передаётся один раз</b><ul>' +
+      '<li><code>QRL?</code> и <code>CQ</code> — только до установления связи.</li>' +
+      '<li><code>RST</code>, <code>NAME</code>, <code>QTH</code> — сведения для лога, их не дублируют в следующих сообщениях.</li>' +
+      '<li><code>RIG</code>, <code>ANT</code>, <code>PWR</code>, <code>WX</code> — дополнительная информация, тоже один раз.</li>' +
+      '<li><code>73</code> и <code>SK</code> — только в самом конце.</li></ul></div>' +
+      '<div><b>Запомнить порядок</b><ol>' +
+      '<li>Проверка частоты: <code>QRL?</code></li>' +
+      '<li>Вызов или ответ: <code>CQ … K</code> / <code>[его] DE [ваш] KN</code></li>' +
+      '<li>Установление связи: приветствие и <code>UR RST</code></li>' +
+      '<li>Основные сведения: <code>NAME</code>, <code>QTH</code></li>' +
+      '<li>Проверка приёма: <code>HW CPY?</code></li>' +
+      '<li>Завершение: <code>73</code>, <code>SK</code></li></ol></div>' +
+      '</div></details>';
+  }
+
+  function renderDialogInputs(t) {
+    const keys = Object.keys(t.defaults);
+    return '<div class="dlg-values">' + keys.map(function (key) {
+      return '<label class="dlg-field"><span>' + escapeHtml(DLG_LABELS[key] || key) + '</span>' +
+        '<input type="text" spellcheck="false" data-dialog-val="' + key + '" value="' +
+        escapeHtml(ensureDialog().values[key] == null ? '' : ensureDialog().values[key]) + '"></label>';
+    }).join('') + '</div>';
+  }
+
+  function dialogBubble(step, index, current) {
+    const d = ensureDialog();
+    const mine = step.from === d.learner;
+    const hidden = current && !mine && !d.checked;
+    const text = hidden
+      ? '<span class="dlg-hidden">Слушайте корреспондента и запишите услышанное…</span>'
+      : escapeHtml(dialogStepText(step));
+    const ru = hidden ? '' : '<div class="dlg-ru" data-dialog-ru="' + index + '">' + escapeHtml(dialogStepRu(step)) + '</div>';
+    return '<div class="dlg-bubble ' + step.from + (mine ? ' mine' : '') + (current ? ' current' : '') + '"' +
+      ' id="' + (current ? 'dialogCurrentBubble' : 'dialogStep' + index) + '" data-dialog-step="' + index + '">' +
+      '<div class="dlg-meta"><span class="dlg-who">' + escapeHtml(dialogStation(step.from)) + '</span>' +
+      '<span class="dlg-phase-name">' + escapeHtml(step.phase) + '</span>' + repeatBadge(step.repeat) + '</div>' +
+      '<div class="dlg-text" data-dialog-text="' + index + '">' + text + '</div>' + ru +
+      (current && step.note ? '<div class="dlg-note">' + escapeHtml(step.note) + '</div>' : '') +
+      '</div>';
+  }
+
+  function renderDialogTranscript(t) {
+    const d = ensureDialog();
+    const box = $('#dialogTranscript');
+    if (!box) return;
+    const parts = t.steps.map(function (step, i) {
+      if (i > d.stepIndex) return '';
+      return dialogBubble(step, i, i === d.stepIndex);
+    }).join('');
+    box.innerHTML = parts;
+  }
+
+  function dialogTargetMarkup(t) {
+    const d = ensureDialog();
+    if (d.finished || d.stepIndex >= t.steps.length) return '';
+    const step = t.steps[d.stepIndex];
+    if (!dialogIsLearner(step)) return '';
+    return '<div class="dlg-target"><div class="dlg-target-lbl">Передайте ключом</div>' +
+      '<div class="dlg-target-text" id="dialogTargetText">' + escapeHtml(dialogStepText(step)) + '</div></div>';
+  }
+
+  function dialogActionMarkup(t) {
+    const d = ensureDialog();
+    if (d.finished || d.stepIndex >= t.steps.length) return '';
+    const step = t.steps[d.stepIndex];
+    let html = '<div class="dlg-action">' +
+      '<div class="dlg-action-head"><b>' + (dialogIsLearner(step) ? 'Ваша передача' : 'Приём от корреспондента') + '</b>' +
+      '<span class="badge ghost">' + escapeHtml(step.phase) + '</span></div>';
+    if (dialogIsLearner(step)) {
+      html += dialogTargetMarkup(t) +
+        '<div class="transmit-grid" style="margin-top:10px">' +
+        '<div class="key-area"><div class="key-pad" id="keyPad" style="min-height:112px"><span>КЛЮЧ</span>' +
+        '<small>ПРОБЕЛ или мышь — удерживайте</small></div></div>' +
+        '<div class="key-area"><div class="live-code" id="liveCode"></div><div class="key-meta" id="liveMeta"></div>' +
+        '<button class="btn ghost small" id="dialogListen">▶ Слушать эталон</button></div>' +
+        '</div>' +
+        '<div class="btn-row">' +
+        '<button class="btn primary small" id="dialogCheckKey">Проверить</button>' +
+        '<button class="btn ghost small" id="dialogResetKey">Сброс</button>' +
+        '</div>';
+    } else {
+      html += '<p class="dlg-instruction">Слушайте корреспондента и запишите услышанное. Проверка не учитывает регистр и знаки препинания — как в реальном эфире.</p>' +
+        '<div class="btn-row"><button class="btn small" id="dialogListen">▶ Слушать</button>' +
+        '<button class="btn ghost small" id="dialogReplay">↻ Повторить</button></div>' +
+        '<textarea id="dialogInput" class="phrase-input" spellcheck="false" placeholder="Запишите услышанную фразу…"></textarea>' +
+        '<div class="btn-row"><button class="btn primary small" id="dialogCheckRecv">Проверить приём</button></div>';
+    }
+    html += '</div>';
+    return html;
+  }
+
+  function dialogFootMarkup(t) {
+    const d = ensureDialog();
+    const total = t.steps.length;
+    const pos = Math.min(d.stepIndex, total);
+    return '<div class="stage-foot">' +
+      '<div class="progress"><div class="progress-fill" style="width:' + (total ? (pos / total) * 100 : 0) + '%"></div></div>' +
+      '<div class="foot-meta"><span id="qCounter">Шаг <b>' + (pos + (d.finished ? 0 : 1)) + '</b> из <b>' + total + '</b></span>' +
+      '<span id="qScore">Точность <b>' + accuracy() + '%</b> · серия <b>' + state.session.streak + '</b></span></div>' +
+      '</div>';
+  }
+
+  function renderStage5() {
+    const stage = $('#stage');
+    if (!stage) return;
+    stopEverything();
+    const d = ensureDialog();
+    const t = qsoTemplateById(d.templateId);
+    if (!t) {
+      stage.innerHTML = '<div class="stage-head"><div class="badge-row"><span class="badge">Режим 05</span></div>' +
+        '<h2>Диалог QSO</h2><p>Шаблоны диалогов не найдены.</p></div>';
+      return;
+    }
+    d.values = Object.assign({}, t.defaults, d.values);
+    const phases = dialogPhases(t);
+    const currentPhase = d.stepIndex < t.steps.length ? t.steps[d.stepIndex].phase : '';
+    const phaseChips = phases.map(function (p) {
+      const idx = t.steps.findIndex(function (s) { return s.phase === p; });
+      const done = idx !== -1 && d.stepIndex > idx && currentPhase !== p;
+      const active = p === currentPhase;
+      return '<span class="dlg-phase' + (done ? ' done' : '') + (active ? ' active' : '') + '">' + escapeHtml(p) + '</span>';
+    }).join('');
+    const finished = d.finished || d.stepIndex >= t.steps.length;
+
+    let body;
+    if (finished) {
+      body = '<div class="dlg-done">' +
+        '<div class="done-mark">✓</div>' +
+        '<div class="done-title">Диалог завершён</div>' +
+        '<p>Вы прошли все этапы QSO: от проверки частоты до <code>SK</code>. ' +
+        'Обратите внимание: <b>позывные повторяются в каждой передаче</b>, а <b>RST, NAME, QTH и 73 — один раз</b>.</p>' +
+        '<div class="done-stats"><span>Ответов <b>' + state.session.answered + '</b></span>' +
+        '<span>Точность <b>' + accuracy() + '%</b></span>' +
+        '<span>Лучшая серия <b>' + state.session.best + '</b></span></div>' +
+        '<div class="btn-row" style="justify-content:center">' +
+        '<button class="btn primary" id="dialogRestart">Пройти диалог заново</button>' +
+        '<button class="btn ghost" id="dialogSwitch">Выбрать другой шаблон</button></div>' +
+        '</div>';
+    } else {
+      body = '<div class="dlg-phases">' + phaseChips + '</div>' +
+        '<div class="dlg-transcript" id="dialogTranscript">' + '</div>' +
+        dialogActionMarkup(t) +
+        '<div class="feedback" id="feedback"></div><div id="diffBox"></div>' +
+        '<div class="btn-row"><button class="btn" id="dialogNext">' +
+        (d.stepIndex + 1 >= t.steps.length ? 'Завершить диалог' : 'Следующий шаг →') + '</button>' +
+        '<button class="btn ghost" id="dialogRestart">Начать заново</button></div>' +
+        dialogFootMarkup(t);
+    }
+
+    stage.innerHTML =
+      '<div class="stage-head">' +
+      '<div class="badge-row"><span class="badge">Режим 05</span><span class="badge ghost">' +
+      escapeHtml(t.level) + ' · ' + t.steps.length + ' шагов</span></div>' +
+      '<h2>Диалог QSO · ' + escapeHtml(t.title) + '</h2>' +
+      '<p>' + escapeHtml(t.description) + '</p>' +
+      '<div class="dlg-setup">' +
+      '<label><span>Шаблон</span><select class="select" id="dialogTemplate">' +
+      qsoTemplateList().map(function (x) {
+        return '<option value="' + x.id + '"' + (x.id === t.id ? ' selected' : '') + '>' + escapeHtml(x.title) + '</option>';
+      }).join('') + '</select></label>' +
+      '<label><span>Я играю</span><select class="select" id="dialogRole">' +
+      '<option value="a"' + (d.learner === 'a' ? ' selected' : '') + '>A · ' + escapeHtml(d.values.aCall || '') + '</option>' +
+      '<option value="b"' + (d.learner === 'b' ? ' selected' : '') + '>B · ' + escapeHtml(d.values.bCall || '') + '</option>' +
+      '</select></label>' +
+      '<button class="btn ghost small" id="dialogRandom">Случайные данные</button>' +
+      '</div>' + renderDialogInputs(t) +
+      '</div>' +
+      '<div class="stage-body">' + body + '</div>';
+
+    renderDialogTranscript(t);
+    bindDialogUI(t);
+    updateLive();
+    renderStats();
+    if (settings.autoPlay && !finished) {
+      const step = t.steps[d.stepIndex];
+      if (step && !dialogIsLearner(step)) later(playDialogCurrent, 350);
+    }
+  }
+
+  function bindDialogUI(t) {
+    const d = ensureDialog();
+    const tpl = $('#dialogTemplate');
+    if (tpl) tpl.addEventListener('change', function () {
+      state.dialog = freshDialog();
+      state.dialog.templateId = tpl.value;
+      const nt = qsoTemplateById(tpl.value);
+      if (nt) state.dialog.values = Object.assign({}, nt.defaults);
+      state.evaluated = false;
+      renderStage5();
+    });
+    const role = $('#dialogRole');
+    if (role) role.addEventListener('change', function () {
+      d.learner = role.value === 'b' ? 'b' : 'a';
+      d.stepIndex = 0;
+      d.checked = false;
+      d.ok = false;
+      d.finished = false;
+      state.evaluated = false;
+      renderStage5();
+    });
+    const rnd = $('#dialogRandom');
+    if (rnd) rnd.addEventListener('click', function () {
+      randomizeDialog();
+      renderStage5();
+      toast('Позывные и данные обновлены');
+    });
+    $$('[data-dialog-val]').forEach(function (input) {
+      input.addEventListener('input', function () {
+        d.values[input.dataset.dialogVal] = input.value;
+        refreshDialogTexts(t);
+      });
+    });
+
+    $$('#dialogTranscript .dlg-bubble').forEach(function (b) {
+      b.addEventListener('click', function (e) {
+        if (e.target.closest('details')) return;
+        const idx = Number(b.dataset.dialogStep);
+        const step = t.steps[idx];
+        if (step && (idx < d.stepIndex || (idx === d.stepIndex && !dialogIsLearner(step) && d.checked))) {
+          audio.prime();
+          audio.playText(dialogStepText(step), audioSettings());
+        }
+      });
+    });
+
+    const listen = $('#dialogListen');
+    if (listen) listen.addEventListener('click', function () { audio.prime(); playDialogCurrent(); });
+    const replay = $('#dialogReplay');
+    if (replay) replay.addEventListener('click', function () { audio.prime(); playDialogCurrent(); });
+
+    const current = d.stepIndex < t.steps.length ? t.steps[d.stepIndex] : null;
+    if (current && dialogIsLearner(current)) {
+      const pad = $('#keyPad');
+      if (pad) {
+        pad.addEventListener('pointerdown', function (e) {
+          e.preventDefault();
+          try { pad.setPointerCapture(e.pointerId); } catch (err) {}
+          handleKeyDown();
+        });
+        pad.addEventListener('pointerup', function (e) { e.preventDefault(); handleKeyUp(); });
+        pad.addEventListener('pointercancel', function () { handleKeyUp(); });
+        pad.addEventListener('lostpointercapture', function () { if (state.keyDown) handleKeyUp(); });
+        pad.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+      }
+      const check = $('#dialogCheckKey');
+      if (check) check.addEventListener('click', function () {
+        if (!keyer.marks.length) {
+          showFeedback('info', 'Пока ничего не передано', 'Удерживайте ПРОБЕЛ или кнопку ключа, чтобы передать фразу.');
+          return;
+        }
+        evaluateTransmit();
+      });
+      const reset = $('#dialogResetKey');
+      if (reset) reset.addEventListener('click', function () {
+        resetAttempt();
+        hideFeedback();
+        const diff = $('#diffBox');
+        if (diff) diff.innerHTML = '';
+      });
+    } else if (current) {
+      const recv = $('#dialogCheckRecv');
+      if (recv) recv.addEventListener('click', checkDialogReceive);
+      const input = $('#dialogInput');
+      if (input) {
+        input.value = d.input || '';
+        input.focus();
+        input.addEventListener('input', function () { d.input = input.value; });
+        input.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+            e.preventDefault();
+            checkDialogReceive();
+          }
+        });
+      }
+    }
+
+    const next = $('#dialogNext');
+    if (next) next.addEventListener('click', dialogNext);
+    const restart = $('#dialogRestart');
+    if (restart) restart.addEventListener('click', function () {
+      const id = state.dialog ? state.dialog.templateId : null;
+      state.dialog = freshDialog();
+      if (id) {
+        state.dialog.templateId = id;
+        const nt = qsoTemplateById(id);
+        if (nt) state.dialog.values = Object.assign({}, nt.defaults);
+      }
+      state.evaluated = false;
+      renderStage5();
+    });
+    const sw = $('#dialogSwitch');
+    if (sw) sw.addEventListener('click', function () {
+      const sel = $('#dialogTemplate');
+      if (sel) { sel.focus(); sel.scrollIntoView({ block: 'nearest' }); }
+    });
+  }
+
+  function refreshDialogTexts(t) {
+    const d = ensureDialog();
+    const target = $('#dialogTargetText');
+    if (target) {
+      const step = t.steps[d.stepIndex];
+      if (step) target.textContent = dialogStepText(step);
+    }
+    renderDialogTranscript(t);
+    const bubbles = $$('#dialogTranscript .dlg-bubble');
+    bubbles.forEach(function (b) {
+      b.addEventListener('click', function (e) {
+        if (e.target.closest('details')) return;
+        const idx = Number(b.dataset.dialogStep);
+        const step = t.steps[idx];
+        if (step && (idx < d.stepIndex || (idx === d.stepIndex && !dialogIsLearner(step) && d.checked))) {
+          audio.prime();
+          audio.playText(dialogStepText(step), audioSettings());
+        }
+      });
+    });
+  }
+
+  function playDialogCurrent() {
+    const d = ensureDialog();
+    const t = qsoTemplateById(d.templateId);
+    if (!t) return;
+    const step = t.steps[d.stepIndex];
+    if (!step) return;
+    audio.prime();
+    audio.playTextRepeated(dialogStepText(step), audioSettings(), settings.repeats);
+  }
+
+  function randomizeDialog() {
+    const d = ensureDialog();
+    function pick(arr, seed) { return arr[Math.floor(Math.random() * arr.length)]; }
+    let a = pick(DLG_RANDOM.calls);
+    let b = pick(DLG_RANDOM.calls);
+    let guard = 0;
+    while (b === a && guard++ < 10) b = pick(DLG_RANDOM.calls);
+    d.values.aCall = a;
+    d.values.bCall = b;
+    if (d.values.aName != null) d.values.aName = pick(DLG_RANDOM.namesA);
+    if (d.values.bName != null) d.values.bName = pick(DLG_RANDOM.namesB);
+    if (d.values.aQth != null) d.values.aQth = pick(DLG_RANDOM.qthA);
+    if (d.values.bQth != null) d.values.bQth = pick(DLG_RANDOM.qthB);
+    if (d.values.aRig != null) d.values.aRig = pick(DLG_RANDOM.rigsA);
+    if (d.values.bRig != null) d.values.bRig = pick(DLG_RANDOM.rigsB);
+    if (d.values.aAnt != null) d.values.aAnt = pick(DLG_RANDOM.antsA);
+    if (d.values.bAnt != null) d.values.bAnt = pick(DLG_RANDOM.antsB);
+    if (d.values.aWx != null) d.values.aWx = pick(DLG_RANDOM.wx);
+    if (d.values.bWx != null) d.values.bWx = pick(DLG_RANDOM.wx);
+    if (d.values.aRst != null) d.values.aRst = String(599 - 10 * Math.floor(Math.random() * 3));
+    if (d.values.bRst != null) d.values.bRst = String(579 + 10 * Math.floor(Math.random() * 2));
+    if (d.values.aSerial != null) d.values.aSerial = String(1 + Math.floor(Math.random() * 999)).padStart(3, '0');
+    if (d.values.bSerial != null) d.values.bSerial = String(1 + Math.floor(Math.random() * 999)).padStart(3, '0');
+  }
+
+  function checkDialogReceive() {
+    const d = ensureDialog();
+    const t = qsoTemplateById(d.templateId);
+    if (!t) return;
+    const step = t.steps[d.stepIndex];
+    if (!step || dialogIsLearner(step)) return;
+    const input = $('#dialogInput');
+    if (!input) return;
+    const value = input.value;
+    if (!value.trim()) { input.focus(); return; }
+    d.input = value;
+    const target = dialogStepText(step);
+    const ok = phraseMatches(target, value);
+    const first = !d.checked;
+    if (first) {
+      d.checked = true;
+      d.ok = ok;
+      recordResult(ok, null);
+    }
+    input.classList.remove('ok', 'err');
+    input.classList.add(ok ? 'ok' : 'err');
+    const bubble = $('#dialogCurrentBubble');
+    if (bubble) {
+      const txt = bubble.querySelector('.dlg-text');
+      if (txt) txt.innerHTML = escapeHtml(target);
+      if (!bubble.querySelector('.dlg-ru')) {
+        const meta = bubble.querySelector('.dlg-meta');
+        if (meta) bubble.insertAdjacentHTML('beforeend', '<div class="dlg-ru">' + escapeHtml(dialogStepRu(step)) + '</div>');
+      }
+    }
+    const diff = $('#diffBox');
+    if (diff) diff.innerHTML = diffTokens(target, value);
+    showFeedback(ok ? 'ok' : 'err', ok ? 'Принято верно' : 'Есть расхождения',
+      'Эталон: <b>' + escapeHtml(target) + '</b><br>Записано: <b>' + escapeHtml(value) + '</b>' +
+      (ok ? '<br><span class="muted">Верно. Обратите внимание, какие элементы этой передачи повторяются в следующих.</span>'
+        : '<br><span class="muted">Сверьте с эталоном и попробуйте ещё раз или переходите к следующему шагу.</span>'));
+    updateDialogFoot();
+  }
+
+  function updateDialogFoot() {
+    const t = qsoTemplateById(ensureDialog().templateId);
+    if (!t) return;
+    const d = ensureDialog();
+    const counter = $('#qCounter');
+    if (counter) counter.innerHTML = 'Шаг <b>' + Math.min(d.stepIndex + 1, t.steps.length) + '</b> из <b>' + t.steps.length + '</b>';
+    const score = $('#qScore');
+    if (score) score.innerHTML = 'Точность <b>' + accuracy() + '%</b> · серия <b>' + state.session.streak + '</b>';
+  }
+
+  function dialogNext() {
+    const d = ensureDialog();
+    const t = qsoTemplateById(d.templateId);
+    if (!t) return;
+    clearTimers();
+    audio.stop();
+    if (d.stepIndex + 1 >= t.steps.length) {
+      d.stepIndex = t.steps.length;
+      d.finished = true;
+      state.evaluated = false;
+      renderStage5();
+      return;
+    }
+    d.stepIndex++;
+    d.checked = false;
+    d.ok = false;
+    d.input = '';
+    d.finished = false;
+    state.evaluated = false;
+    state.answered = false;
+    keyer.reset();
+    renderStage5();
   }
 
   /* ---------------- Режим 3: приём фраз ---------------- */
@@ -2049,11 +2664,12 @@
     const acc = accuracy();
     const transmit = state.mode === 2 || state.mode === 4;
     const queueMode = state.mode === 1 || state.mode === 2;
-    const total = queueMode ? (state.queueTotal || 0) : s.goal;
+    const dialogT = state.mode === 5 ? qsoTemplateById(state.dialog && state.dialog.templateId) : null;
+    const total = queueMode ? (state.queueTotal || 0) : (dialogT ? dialogT.steps.length : s.goal);
     const done = queueMode ? masteredCount() : s.answered;
     const left = queueMode
       ? (state.queue ? state.queue.length : 0)
-      : Math.max(0, s.goal - s.answered);
+      : Math.max(0, total - s.answered);
     const avg = avgTime();
     const hist = s.results.slice(-18).map(function (r) {
       return '<i class="' + (r ? 'ok' : 'err') + '"></i>';
@@ -2065,9 +2681,11 @@
         : 'Осталось ' + left + ' ' + plural(left, 'знак', 'знака', 'знаков') +
           '. Ошибочные знаки возвращаются в очередь.';
     } else {
-      hint = s.answered >= s.goal
-        ? 'Цель сессии выполнена. Можно продолжать или начать новую.'
-        : 'До цели сессии: ' + left + ' ' + plural(left, 'ответ', 'ответа', 'ответов') + '.';
+      hint = dialogT
+        ? 'Шагов в диалоге: ' + dialogT.steps.length + '. Сначала приём, затем ваша передача — по порядку эфира.'
+        : (s.answered >= s.goal
+          ? 'Цель сессии выполнена. Можно продолжать или начать новую.'
+          : 'До цели сессии: ' + left + ' ' + plural(left, 'ответ', 'ответа', 'ответов') + '.');
     }
     panel.innerHTML =
       '<div class="panel-title"><h3>Сессия</h3><span class="sub">' + MODES[state.mode].title + '</span></div>' +
@@ -2091,6 +2709,22 @@
       grid.addEventListener('click', function (e) {
         const btn = e.target.closest('[data-mode]');
         if (btn) setMode(Number(btn.dataset.mode));
+      });
+    }
+
+    const stageBox = $('#stage');
+    if (stageBox) {
+      stageBox.addEventListener('click', function (e) {
+        if (state.mode !== 1) return;
+        const btn = e.target.closest('[data-punct]');
+        if (!btn) return;
+        const input = $('#answerInput');
+        if (!input) return;
+        input.value = btn.dataset.punct;
+        input.focus();
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        // Клавиша сразу отправляет ответ: отдельное нажатие «Проверить» не нужно.
+        if (!state.answered) checkAnswer1();
       });
     }
 
@@ -2171,7 +2805,7 @@
       if (isModalOpen()) return;
       if (e.code === 'Space') {
         if (!isTrainerVisible() || isTypingTarget()) return;
-        if (state.mode !== 2 && state.mode !== 4) return;
+        if (state.mode !== 2 && state.mode !== 4 && state.mode !== 5) return;
         e.preventDefault();
         if (!e.repeat) handleKeyDown();
         return;
@@ -2182,8 +2816,23 @@
           restartSession();
           return;
         }
-        if (state.mode === 2 || state.mode === 4) {
+        if (state.mode === 2 || state.mode === 4 || state.mode === 5) {
           e.preventDefault();
+          if (state.mode === 5) {
+            const d = ensureDialog();
+            const t = qsoTemplateById(d.templateId);
+            const step = t && t.steps[d.stepIndex];
+            if (!step) return;
+            if (dialogIsLearner(step)) {
+              if (state.evaluated) dialogNext();
+              else if (keyer.marks.length) evaluateTransmit();
+            } else {
+              const inp = $('#dialogInput');
+              if (inp && inp.value.trim()) checkDialogReceive();
+              else dialogNext();
+            }
+            return;
+          }
           if (state.evaluated) nextTransmit();
           else if (keyer.marks.length) evaluateTransmit();
         }

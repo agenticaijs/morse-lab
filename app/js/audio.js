@@ -16,6 +16,7 @@
       this.unlocked = false;
       this.sidetone = null;
       this.sidetoneWanted = false;
+      this.playSeq = 0;
     }
 
     async ensure() {
@@ -207,8 +208,13 @@
       options = options || {};
       const plan = this.schedule(tokens, settings);
       if (!plan.elements.length) return { stopped: true, total: 0 };
-      const ctx = await this.ensure();
+      // Новый запуск отменяет все предыдущие, включая те, что ещё ждут
+      // разблокировки AudioContext. Иначе автозвук и нажатие «Слушать»
+      // могли запуститься одновременно, и звучала не та фраза.
       this.stop();
+      const seq = this.playSeq;
+      const ctx = await this.ensure();
+      if (seq !== this.playSeq) return { stopped: true, total: 0 };
 
       const master = ctx.createGain();
       const tone = Math.max(200, Math.min(1400, Number(settings.tone) || 700));
@@ -271,6 +277,7 @@
     }
 
     stop() {
+      this.playSeq = (this.playSeq || 0) + 1;
       const cur = this.current;
       if (!cur) return;
       this.current = null;

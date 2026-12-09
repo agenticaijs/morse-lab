@@ -256,7 +256,11 @@
     { id: 'AS', label: 'AS', code: '.-...', name: 'Подождите', meaning: 'Подождите около 10 секунд. Дольше — AS2 / AS5 или QRX.', mnemRu: 'э-СЕКОНД' },
     { id: 'HH', label: 'HH', code: '........', name: 'Ошибка', meaning: '8 точек: «я передал неверно, следите за исправлением».', mnemRu: 'ХЕ-ви ХЕ-дейк' },
     { id: 'SOS', label: 'SOS', code: '...---...', name: 'Сигнал бедствия', meaning: 'Только при непосредственной угрозе жизни или судну.', mnemRu: 'СЭЙВ ОУР СОЛЗ' },
-    { id: 'CL', label: 'CL', code: '-.-..-..', name: 'Ухожу из эфира', meaning: 'Clear — закрываю станцию.', mnemRu: 'КЛИР' }
+    { id: 'CL', label: 'CL', code: '-.-..-..', name: 'Ухожу из эфира', meaning: 'Clear — закрываю станцию.', mnemRu: 'КЛИР' },
+    { id: 'KA', label: 'KA', code: '-.-.-', name: 'Начало передачи', meaning: '«Внимание, начинаю». Ставят перед сообщением, чтобы слушающий приготовился.', mnemRu: 'КААК-на-чи-НАА-ю' },
+    { id: 'VE', label: 'VE', code: '...-.', name: 'Понято', meaning: '«Понял, подтверждаю». Ответ на вопрос или проверку.', mnemRu: 'ВСЁ-по-НЯЯТ-но' },
+    { id: 'IMI', label: 'IMI', code: '..--..', name: 'Повторите', meaning: '«Не расслышал, повторите». Тот же код, что у вопросительного знака «?».', mnemRu: 'ПО-вто-РИЫ-те' },
+    { id: 'BK', label: 'BK', code: '-...-.-', name: 'Прерываю', meaning: '«Стоп, у меня срочное». Вклиниваетесь в чужую передачу только по делу.', mnemRu: 'БРЕЕК-в-э-ФИИР' }
   ];
 
   /* ---------------- Процедурные сигналы для справочника ----------------
@@ -315,7 +319,17 @@
     { id: 'QSL', code: '--.-.-.....-..', question: 'Подтверждаете приём?', answer: 'Подтверждаю приём.', name: 'Подтверждение', meaning: 'Квитанция о связи.' },
     { id: 'QSY', code: '--.-.-....-.--', question: 'Перейти на другую частоту?', answer: 'Перейдите на частоту...', name: 'Смена частоты', meaning: 'Switch your frequency.' },
     { id: 'QTH', code: '--.-.-..-....', question: 'Ваше местоположение?', answer: 'Моё местоположение...', name: 'Местоположение', meaning: 'Town / house — ваш QTH.' },
-    { id: 'QTR', code: '--.-.-..-.-.', question: 'Который час?', answer: 'Точное время...', name: 'Точное время', meaning: 'Time.' }
+    { id: 'QTR', code: '--.-.-..-.-.', question: 'Который час?', answer: 'Точное время...', name: 'Точное время', meaning: 'Time.' },
+    { id: 'QRA', code: null, question: 'Как называется ваша станция?', answer: 'Моя станция называется...', name: 'Название станции', meaning: 'Имя / название радиостанции.' },
+    { id: 'QRG', code: null, question: 'Какая моя точная частота?', answer: 'Ваша частота ... кГц.', name: 'Точная частота', meaning: 'Exact frequency.' },
+    { id: 'QRK', code: null, question: 'Какова разборчивость моего сигнала?', answer: 'Разборчивость 1–5.', name: 'Разборчивость', meaning: 'Readability 1–5.' },
+    { id: 'QRU', code: null, question: 'Есть ли что-нибудь для меня?', answer: 'У меня ничего нет для вас.', name: 'Ничего для меня', meaning: 'Nothing for you.' },
+    { id: 'QRV', code: null, question: 'Готовы ли вы?', answer: 'Я готов.', name: 'Готовность', meaning: 'Ready to work.' },
+    { id: 'QSK', code: null, question: 'Слышите ли вы между своими знаками?', answer: 'Да, возможен полный break-in.', name: 'Break-in', meaning: 'Работа с перебиванием между знаками.' },
+    { id: 'QSO', code: null, question: 'Можете связаться с ...?', answer: 'Могу связаться / связь состоялась.', name: 'Связь', meaning: 'Radio contact.' },
+    { id: 'QSP', code: null, question: 'Можете передать сообщение ...?', answer: 'Могу передать сообщение.', name: 'Передача сообщения', meaning: 'Relay a message.' },
+    { id: 'QTC', code: null, question: 'Сколько у вас сообщений?', answer: 'У меня ... сообщений.', name: 'Телеграммы', meaning: 'Traffic / messages.' },
+    { id: 'QOD', code: null, question: 'Можете работать по-русски?', answer: 'Могу работать по-русски.', name: 'Русский язык', meaning: 'Work in Russian.' }
   ];
 
   // Q-коды передаются по буквам — отдельного «слитного» кода у них нет
@@ -340,7 +354,6 @@
     { id: 'NAME', code: null, name: 'Имя', meaning: 'Имя оператора.' },
     { id: 'OP', code: null, name: 'Оператор', meaning: 'Operator.' },
     { id: 'ANT', code: null, name: 'Антенна', meaning: 'Antenna.' },
-    { id: 'BK', code: null, name: 'Прерывание', meaning: 'Break — «разрешите вставить слово».' },
     { id: 'GM', code: null, name: 'Доброе утро', meaning: 'Good Morning.' },
     { id: 'GA', code: null, name: 'Добрый день', meaning: 'Good Afternoon.' },
     { id: 'GE', code: null, name: 'Добрый вечер', meaning: 'Good Evening.' },
@@ -359,31 +372,65 @@
     { id: 'RIG', code: null, name: 'Аппарат', meaning: 'Трансивер, радиостанция.' }
   ];
 
-  /* ---------------- Сценарии радиообмена ---------------- */
+  /* ---------------- Сценарии радиообмена ----------------
+     Порядок — от минимального обмена к расширенному. Сначала ученик
+     осваивает короткую последовательность, затем добавляет детали. */
   const scenarios = [
+    {
+      id: 'minimum',
+      title: 'Минимальное QSO',
+      level: 'Старт',
+      description: 'Самый короткий полноценный обмен: проверить частоту, вызвать, дать рапорт, подтвердить и попрощаться.',
+      phrases: [
+        { text: 'QRL? QRL? DE R1ABC', ru: 'Частота занята? Это R1ABC.' },
+        { text: 'CQ CQ CQ DE R1ABC R1ABC K', ru: 'Общий вызов: всем, от R1ABC, приём.' },
+        { text: 'R1ABC DE UA3XYZ UA3XYZ KN', ru: 'R1ABC, вас вызывает UA3XYZ. Отвечайте только вы.' },
+        { text: 'UA3XYZ DE R1ABC UR RST 599 599 KN', ru: 'UA3XYZ, от R1ABC: ваш рапорт 599. Отвечайте только вы.' },
+        { text: 'R1ABC DE UA3XYZ R UR RST 599 599 73 SK', ru: 'Принято, ваш рапорт 599, 73, конец связи.' }
+      ]
+    },
     {
       id: 'call',
       title: 'Проверка частоты и общий вызов',
       level: 'Базовый',
       description: 'Проверяем, свободна ли частота, и даём общий вызов CQ.',
       phrases: [
-        { text: 'QRL? QRL?', ru: 'Частота занята?' },
+        { text: 'QRL? QRL? DE R1ABC', ru: 'Частота занята? Это R1ABC.' },
         { text: 'CQ CQ CQ DE R1ABC R1ABC K', ru: 'Общий вызов: всем, от R1ABC, приём.' },
-        { text: 'R1ABC DE UA3XYZ UA3XYZ K', ru: 'Ответ на вызов: R1ABC, вас вызывает UA3XYZ.' }
+        { text: 'R1ABC DE UA3XYZ UA3XYZ KN', ru: 'Ответ на вызов: R1ABC, вас вызывает UA3XYZ. Отвечайте только вы.' }
       ]
     },
     {
       id: 'qso',
       title: 'Классическое QSO: рапорт, имя, QTH',
       level: 'Базовый',
-      description: 'Полный обмен по правилам: RST, NAME, QTH, вопрос HW CPY?.',
+      description: 'Стандартный обмен: идентификация в каждой передаче, рапорт RST, имя и QTH — по одному разу.',
       phrases: [
         { text: 'UA3XYZ DE R1ABC BT GM ES TNX FER CALL', ru: 'UA3XYZ, от R1ABC: доброе утро и спасибо за вызов.' },
         { text: 'UR RST IS 599 599 NAME IS IVAN QTH IS MOSCOW', ru: 'Ваш рапорт 599, меня зовут Иван, нахожусь в Москве.' },
-        { text: 'HW CPY? UA3XYZ DE R1ABC K', ru: 'Как приняли? UA3XYZ, от R1ABC, приём.' },
-        { text: 'R1ABC DE UA3XYZ BT GM IVAN TNX FER RPRT', ru: 'R1ABC, от UA3XYZ: доброе утро, Иван, спасибо за рапорт.' },
+        { text: 'HW CPY? UA3XYZ DE R1ABC KN', ru: 'Как приняли? UA3XYZ, от R1ABC. Отвечайте только вы.' },
+        { text: 'R1ABC DE UA3XYZ R FB IVAN TNX FER RPRT', ru: 'R1ABC, от UA3XYZ: принято, отлично, Иван, спасибо за рапорт.' },
         { text: 'UR RST IS 579 579 NAME IS OLEG QTH IS TULA', ru: 'Ваш рапорт 579, меня зовут Олег, нахожусь в Туле.' },
-        { text: 'HW CPY? R1ABC DE UA3XYZ K', ru: 'Как приняли? R1ABC, от UA3XYZ, приём.' }
+        { text: 'HW CPY? R1ABC DE UA3XYZ KN', ru: 'Как приняли? R1ABC, от UA3XYZ. Отвечайте только вы.' },
+        { text: 'UA3XYZ DE R1ABC R TNX OLEG 73 ES CUL', ru: 'Принято, спасибо, Олег, 73 и до встречи.' },
+        { text: 'R1ABC DE UA3XYZ R 73 SK', ru: 'Принято, 73, конец связи.' }
+      ]
+    },
+    {
+      id: 'extended',
+      title: 'Расширенное QSO: аппаратура и погода',
+      level: 'Средний',
+      description: 'После обязательных RST, NAME и QTH добавляем RIG, ANT, PWR и WX. Эти сведения передают один раз, если о них не спросили.',
+      phrases: [
+        { text: 'UA3XYZ DE R1ABC BT GM ES TNX FER CALL', ru: 'UA3XYZ, от R1ABC: доброе утро и спасибо за вызов.' },
+        { text: 'UR RST IS 599 599 NAME IS IVAN QTH IS MOSCOW', ru: 'Ваш рапорт 599, меня зовут Иван, нахожусь в Москве.' },
+        { text: 'RIG IS IC7300 ANT IS DIPOLE PWR IS 100W WX IS SUNNY TEMP 22C', ru: 'Аппарат IC7300, антенна диполь, мощность 100 Вт, погода солнечная, 22 градуса.' },
+        { text: 'HW CPY? UA3XYZ DE R1ABC KN', ru: 'Как приняли? UA3XYZ, от R1ABC. Отвечайте только вы.' },
+        { text: 'R1ABC DE UA3XYZ R FB IVAN UR RST IS 579 579', ru: 'R1ABC, от UA3XYZ: принято, отлично, Иван. Ваш рапорт 579.' },
+        { text: 'NAME IS OLEG QTH IS TULA RIG IS FT891 ANT IS WIRE PWR IS 50W', ru: 'Меня зовут Олег, нахожусь в Туле, аппарат FT891, антенна верёвка, мощность 50 Вт.' },
+        { text: 'HW CPY? R1ABC DE UA3XYZ KN', ru: 'Как приняли? R1ABC, от UA3XYZ. Отвечайте только вы.' },
+        { text: 'UA3XYZ DE R1ABC R TNX OLEG 73 ES CUL', ru: 'Принято, спасибо, Олег, 73 и до встречи.' },
+        { text: 'R1ABC DE UA3XYZ R 73 SK', ru: 'Принято, 73, конец связи.' }
       ]
     },
     {
@@ -414,12 +461,12 @@
       id: 'contest',
       title: 'Контест: короткий обмен',
       level: 'Продвинутый',
-      description: 'Скоростной обмен рапортом и номером связи.',
+      description: 'Скоростной обмен рапортом и номером связи. NAME и QTH в контесте не передают.',
       phrases: [
-        { text: 'CQ TEST DE R1ABC TEST', ru: 'Общий вызов в контесте.' },
-        { text: 'UA3XYZ DE R1ABC BT 599 001', ru: 'Рапорт 599, номер связи 001.' },
-        { text: 'R1ABC DE UA3XYZ BT 599 042 TU', ru: 'Рапорт 599, номер 042, спасибо.' },
-        { text: 'R1ABC DE UA3XYZ KN', ru: 'Только вы, UA3XYZ, отвечайте.' }
+        { text: 'CQ TEST DE R1ABC R1ABC TEST', ru: 'Общий вызов в контесте.' },
+        { text: 'R1ABC DE UA3XYZ 599 042', ru: 'Ответ: от UA3XYZ, рапорт 599, номер связи 042.' },
+        { text: 'UA3XYZ DE R1ABC R 599 001 TU', ru: 'Принято: рапорт 599, номер 001, спасибо.' },
+        { text: 'R1ABC DE UA3XYZ TU 73 SK', ru: 'Спасибо, 73, конец связи.' }
       ]
     },
     {
@@ -436,30 +483,170 @@
     }
   ];
 
-  /* ---------------- Программа обучения (по 4 новых знака) ----------------
-     Порядок знаков задаётся одним списком и нарезается по 4 знака на урок.
-     116 знаков дают ровно 29 уроков по 4 новых знака. */
-  const courseOrder = [
-    /* Буквы */
-    'E', 'T', 'A', 'N', 'I', 'M', 'S', 'O', 'R', 'D', 'U', 'K', 'G', 'W', 'P', 'L',
-    'V', 'Z', 'B', 'H', 'C', 'J', 'F', 'Q', 'Y', 'X', 'CH', 'SH', 'YU', 'YA', 'EH', 'HARD',
-    /* Цифры */
-    '1', '2', '3', '4', '5', '6', '7', '8', '9', '0',
-    /* Знаки препинания */
-    '.', ',', '?', '!', ':', ';', '/', '=', '-', "'", '"', '@', '(', ')', '_', '+', '$', '&',
-    /* Процедурные сигналы */
-    'AR', 'SK', 'BT', 'KN', 'AS', 'HH', 'SOS', 'CL',
-    /* Q-коды */
-    'QRL', 'QRM', 'QRN', 'QRS', 'QRQ', 'QRT', 'QRX', 'QRZ', 'QSB', 'QSL', 'QSY', 'QTH', 'QRO', 'QRP', 'QTR',
-    /* Служебные сокращения */
-    'CQ', 'DE', 'PSE', 'TNX', 'TU', 'RPT', 'AGN', 'ES', 'FB', 'CUL', '73', '88', 'WX', 'NAME', 'OP',
-    'ANT', 'BK', 'GM', 'GA', 'GE', 'DR', 'FER', 'UR', 'RST', 'HW', 'CPY', 'CUAGN', 'HPE', 'OM', 'YL',
-    'XYL', 'PWR', 'RIG'
+  /* ---------------- Диалоги QSO для режима 5 ----------------
+     Шаблоны с переменными: {aCall}, {bCall}, {aName}, {bName}, {aQth},
+     {bQth}, {aRst}, {bRst}, {aRig}, {bRig}, {aAnt}, {bAnt}, {aPwr},
+     {bPwr}, {aWx}, {bWx}, {aSerial}, {bSerial}.
+     repeat: once — один раз за QSO, over — в каждой передаче, end — только в конце. */
+  const qsoTemplates = [
+    {
+      id: 'minimum',
+      title: 'Минимальное QSO',
+      level: 'Старт',
+      description: 'Короткая последовательность, которой достаточно для первой связи и передачи главного.',
+      defaults: {
+        aCall: 'R1ABC', bCall: 'UA3XYZ', aRst: '599', bRst: '599',
+        aSerial: '001', bSerial: '042'
+      },
+      steps: [
+        { from: 'a', phase: 'Проверка частоты', repeat: 'once', text: 'QRL? QRL? DE {aCall}',
+          ru: 'Частота занята? Это {aCall}.',
+          note: 'Проверка частоты — один раз перед вызовом. В следующих передачах QRL? не повторяют.' },
+        { from: 'a', phase: 'Вызов', repeat: 'once', text: 'CQ CQ CQ DE {aCall} {aCall} K',
+          ru: 'Общий вызов: всем, от {aCall}, приём.',
+          note: 'CQ звучит только до установления связи. После ответа корреспондента CQ больше не передают.' },
+        { from: 'b', phase: 'Ответ', repeat: 'over', text: '{aCall} DE {bCall} {bCall} KN',
+          ru: '{aCall}, вас вызывает {bCall}. Отвечайте только вы.',
+          note: '«[его позывной] DE [ваш позывной]» — обязательная идентификация. Она повторяется в начале каждой передачи. KN ставят, когда ответ нужен только этой станции.' },
+        { from: 'a', phase: 'Установление связи', repeat: 'over', text: '{bCall} DE {aCall} UR RST {aRst} {aRst} KN',
+          ru: '{bCall}, от {aCall}: ваш рапорт {aRst}. Отвечайте только вы.',
+          note: 'Позывные и приглашение KN повторяются в каждой передаче. Рапорт RST передают один раз — в следующих сообщениях его не дублируют без просьбы.' },
+        { from: 'b', phase: 'Завершение', repeat: 'end', text: '{aCall} DE {bCall} R UR RST {bRst} {bRst} 73 SK',
+          ru: 'Принято, ваш рапорт {bRst}, 73, конец связи.',
+          note: '73 и SK — только в самом конце. После SK связь закрыта, новых сообщений в этом QSO нет.' }
+      ]
+    },
+    {
+      id: 'standard',
+      title: 'Стандартное QSO',
+      level: 'Базовый',
+      description: 'Полный обмен по правилам: идентификация, RST, имя, QTH, подтверждение приёма и завершение.',
+      defaults: {
+        aCall: 'R1ABC', bCall: 'UA3XYZ',
+        aName: 'ИВАН', bName: 'ОЛЕГ', aQth: 'МОСКВА', bQth: 'ТУЛА',
+        aRst: '599', bRst: '579', aSerial: '001', bSerial: '042'
+      },
+      steps: [
+        { from: 'a', phase: 'Проверка частоты', repeat: 'once', text: 'QRL? QRL? DE {aCall}',
+          ru: 'Частота занята? Это {aCall}.',
+          note: 'QRL? — один раз перед вызовом, не в каждой передаче.' },
+        { from: 'a', phase: 'Вызов', repeat: 'once', text: 'CQ CQ CQ DE {aCall} {aCall} K',
+          ru: 'Общий вызов: всем, от {aCall}, приём.',
+          note: 'CQ — только до установления связи. После ответа он больше не нужен.' },
+        { from: 'b', phase: 'Ответ', repeat: 'over', text: '{aCall} DE {bCall} {bCall} KN',
+          ru: '{aCall}, вас вызывает {bCall}. Отвечайте только вы.',
+          note: 'Позывные в начале каждой передачи — обязательны. Это то, что повторяют всегда.' },
+        { from: 'a', phase: 'Установление связи', repeat: 'over', text: '{bCall} DE {aCall} BT GM ES TNX FER CALL',
+          ru: '{bCall}, от {aCall}: доброе утро и спасибо за вызов.',
+          note: 'BT отделяет вступление от данных. Приветствие и благодарность не повторяют в следующих сообщениях.' },
+        { from: 'a', phase: 'Обмен информацией', repeat: 'once', text: 'UR RST IS {aRst} {aRst} NAME IS {aName} QTH IS {aQth}',
+          ru: 'Ваш рапорт {aRst}. Меня зовут {aName}, нахожусь в {aQth}.',
+          note: 'RST, NAME и QTH передают один раз. В следующих передачах их не повторяют, если корреспондент не попросил.' },
+        { from: 'a', phase: 'Проверка приёма', repeat: 'over', text: 'HW CPY? {bCall} DE {aCall} KN',
+          ru: 'Как приняли? {bCall}, от {aCall}. Отвечайте только вы.',
+          note: 'HW CPY? задают один раз, пока не получат подтверждение. Позывные и KN — снова в конце передачи.' },
+        { from: 'b', phase: 'Подтверждение', repeat: 'over', text: '{aCall} DE {bCall} R FB {aName} TNX FER RPRT',
+          ru: '{aCall}, от {bCall}: принято, отлично, {aName}, спасибо за рапорт.',
+          note: 'R и FB — подтверждение. Повторять имя {aName} в каждой передаче не нужно: оно уже прозвучало.' },
+        { from: 'b', phase: 'Обмен информацией', repeat: 'once', text: 'UR RST IS {bRst} {bRst} NAME IS {bName} QTH IS {bQth}',
+          ru: 'Ваш рапорт {bRst}. Меня зовут {bName}, нахожусь в {bQth}.',
+          note: 'Ответные RST, NAME и QTH — тоже один раз. Это сведения для лога, а не часть каждой передачи.' },
+        { from: 'b', phase: 'Проверка приёма', repeat: 'over', text: 'HW CPY? {aCall} DE {bCall} KN',
+          ru: 'Как приняли? {aCall}, от {bCall}. Отвечайте только вы.',
+          note: 'Последний HW CPY? перед завершением. Позывные в начале, KN в конце.' },
+        { from: 'a', phase: 'Завершение', repeat: 'end', text: '{bCall} DE {aCall} R TNX {bName} 73 ES CUL',
+          ru: 'Принято, спасибо, {bName}, 73 и до встречи.',
+          note: '73 и CUL — только при завершении. После них остаётся поставить SK.' },
+        { from: 'b', phase: 'Завершение', repeat: 'end', text: '{aCall} DE {bCall} R 73 SK',
+          ru: 'Принято, 73, конец связи.',
+          note: 'SK — финальная точка QSO. После него в этой связи ничего не передают.' }
+      ]
+    },
+    {
+      id: 'extended',
+      title: 'Расширенное QSO',
+      level: 'Средний',
+      description: 'Стандартный обмен плюс аппаратура, антенна, мощность и погода. Дополнительные сведения передают один раз.',
+      defaults: {
+        aCall: 'R1ABC', bCall: 'UA3XYZ',
+        aName: 'ИВАН', bName: 'ОЛЕГ', aQth: 'МОСКВА', bQth: 'ТУЛА',
+        aRst: '599', bRst: '579',
+        aRig: 'IC7300', bRig: 'FT891', aAnt: 'DIPOLE', bAnt: 'WIRE',
+        aPwr: '100W', bPwr: '50W', aWx: 'SUNNY 22C', bWx: 'CLOUDY 18C',
+        aSerial: '001', bSerial: '042'
+      },
+      steps: [
+        { from: 'a', phase: 'Проверка частоты', repeat: 'once', text: 'QRL? QRL? DE {aCall}',
+          ru: 'Частота занята? Это {aCall}.',
+          note: 'QRL? — один раз перед вызовом.' },
+        { from: 'a', phase: 'Вызов', repeat: 'once', text: 'CQ CQ CQ DE {aCall} {aCall} K',
+          ru: 'Общий вызов: всем, от {aCall}, приём.',
+          note: 'CQ — только до ответа корреспондента.' },
+        { from: 'b', phase: 'Ответ', repeat: 'over', text: '{aCall} DE {bCall} {bCall} KN',
+          ru: '{aCall}, вас вызывает {bCall}. Отвечайте только вы.',
+          note: 'Позывные в начале каждой передачи повторяются всегда.' },
+        { from: 'a', phase: 'Установление связи', repeat: 'over', text: '{bCall} DE {aCall} BT GM ES TNX FER CALL',
+          ru: '{bCall}, от {aCall}: доброе утро и спасибо за вызов.',
+          note: 'Приветствие — один раз, в начале QSO.' },
+        { from: 'a', phase: 'Обмен информацией', repeat: 'once', text: 'UR RST IS {aRst} {aRst} NAME IS {aName} QTH IS {aQth}',
+          ru: 'Ваш рапорт {aRst}. Меня зовут {aName}, нахожусь в {aQth}.',
+          note: 'Обязательный минимум: RST, NAME, QTH. Только один раз.' },
+        { from: 'a', phase: 'Дополнительно', repeat: 'once', text: 'RIG IS {aRig} ANT IS {aAnt} PWR IS {aPwr} WX IS {aWx}',
+          ru: 'Аппарат {aRig}, антенна {aAnt}, мощность {aPwr}, погода {aWx}.',
+          note: 'RIG, ANT, PWR и WX — необязательные сведения. Передают один раз; в следующих сообщениях не повторяют.' },
+        { from: 'a', phase: 'Проверка приёма', repeat: 'over', text: 'HW CPY? {bCall} DE {aCall} KN',
+          ru: 'Как приняли? {bCall}, от {aCall}. Отвечайте только вы.',
+          note: 'Позывные и KN — в каждой передаче.' },
+        { from: 'b', phase: 'Подтверждение', repeat: 'over', text: '{aCall} DE {bCall} R FB {aName} TNX FER RPRT',
+          ru: '{aCall}, от {bCall}: принято, отлично, {aName}, спасибо за рапорт.',
+          note: 'Подтверждение приёма. Имя уже прозвучало — повторять его в каждой передаче не нужно.' },
+        { from: 'b', phase: 'Обмен информацией', repeat: 'once', text: 'UR RST IS {bRst} {bRst} NAME IS {bName} QTH IS {bQth}',
+          ru: 'Ваш рапорт {bRst}. Меня зовут {bName}, нахожусь в {bQth}.',
+          note: 'Ответные RST, NAME, QTH — один раз.' },
+        { from: 'b', phase: 'Дополнительно', repeat: 'once', text: 'RIG IS {bRig} ANT IS {bAnt} PWR IS {bPwr} WX IS {bWx}',
+          ru: 'Аппарат {bRig}, антенна {bAnt}, мощность {bPwr}, погода {bWx}.',
+          note: 'Ответные RIG, ANT, PWR, WX — тоже один раз.' },
+        { from: 'b', phase: 'Проверка приёма', repeat: 'over', text: 'HW CPY? {aCall} DE {bCall} KN',
+          ru: 'Как приняли? {aCall}, от {bCall}. Отвечайте только вы.',
+          note: 'Позывные в начале, KN в конце.' },
+        { from: 'a', phase: 'Завершение', repeat: 'end', text: '{bCall} DE {aCall} R TNX {bName} 73 ES CUL',
+          ru: 'Принято, спасибо, {bName}, 73 и до встречи.',
+          note: '73 и CUL — только при завершении.' },
+        { from: 'b', phase: 'Завершение', repeat: 'end', text: '{aCall} DE {bCall} R 73 SK',
+          ru: 'Принято, 73, конец связи.',
+          note: 'SK — финальная точка. После него связь закрыта.' }
+      ]
+    },
+    {
+      id: 'contest',
+      title: 'Контест: короткий обмен',
+      level: 'Продвинутый',
+      description: 'Самый короткий обмен в контесте: только позывные, рапорт и номер связи. Без имени и QTH.',
+      defaults: {
+        aCall: 'R1ABC', bCall: 'UA3XYZ', aRst: '599', bRst: '599',
+        aSerial: '001', bSerial: '042'
+      },
+      steps: [
+        { from: 'a', phase: 'Вызов', repeat: 'once', text: 'CQ TEST DE {aCall} {aCall} TEST',
+          ru: 'Общий вызов в контесте: это {aCall}.',
+          note: 'В контесте CQ TEST звучит до ответа. QRL? обычно не передают: частоту занимают сразу.' },
+        { from: 'b', phase: 'Ответ', repeat: 'over', text: '{aCall} DE {bCall} {bRst} {bSerial}',
+          ru: '{aCall}, от {bCall}: рапорт {bRst}, номер {bSerial}.',
+          note: 'Вместо RST/NAME/QTH — только рапорт и номер. Позывные — в каждой передаче.' },
+        { from: 'a', phase: 'Подтверждение', repeat: 'over', text: '{bCall} DE {aCall} R {aRst} {aSerial} TU',
+          ru: '{bCall}, от {aCall}: принято, рапорт {aRst}, номер {aSerial}, спасибо.',
+          note: 'R и TU подтверждают обмен. Имя и QTH не передают вообще.' },
+        { from: 'b', phase: 'Завершение', repeat: 'end', text: '{aCall} DE {bCall} TU 73 SK',
+          ru: '{aCall}, от {bCall}: спасибо, 73, конец связи.',
+          note: '73 и SK — только в конце. После SK контестный обмен завершён.' }
+      ]
+    }
   ];
-  const lessonPlan = [];
-  for (let i = 0; i < courseOrder.length; i += 4) {
-    lessonPlan.push(courseOrder.slice(i, i + 4));
-  }
+
+  /* ---------------- Программа обучения ----------------
+     Каждый блок (буквы, цифры, знаки, сигналы, Q-коды, сокращения)
+     изучается отдельно: в урок не попадают знаки из соседних блоков.
+     Внутри блока — не более 4 новых знаков за урок. */
 
   /* Быстрый доступ id -> запись */
   const all = [];
@@ -503,22 +690,38 @@
   };
 
   const lessons = [];
-  lessonPlan.forEach(function (ids, index) {
-    const entries = ids.map(function (id) {
-      return byId[id] || all.filter(function (e) { return e.id === id; })[0];
+  const courseCategoryOrder = [
+    { key: 'letters', order: ['E', 'T', 'A', 'N', 'I', 'M', 'S', 'O', 'R', 'D', 'U', 'K',
+      'G', 'W', 'P', 'L', 'V', 'Z', 'B', 'H', 'C', 'J', 'F', 'Q', 'Y', 'X', 'CH', 'SH',
+      'YU', 'YA', 'EH', 'HARD'] },
+    { key: 'digits', order: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'] },
+    { key: 'punctuation', order: ['.', ',', '?', '!', ':', ';', '/', '=', '-', "'", '"', '@',
+      '(', ')', '_', '+', '$', '&'] },
+    { key: 'prosigns', order: ['AR', 'SK', 'BT', 'K', 'KN', 'AS', 'HH', 'SOS', 'CL',
+      'KA', 'VE', 'IMI', 'BK'] },
+    { key: 'qcodes', order: ['QRL', 'QRZ', 'QTH', 'QSL', 'QRM', 'QRN', 'QSB', 'QSY', 'QRT',
+      'QRS', 'QRQ', 'QRO', 'QRP', 'QRX', 'QRV', 'QSK', 'QSO', 'QSP', 'QTC', 'QTR',
+      'QRA', 'QRG', 'QRK', 'QRU', 'QOD'] },
+    { key: 'abbreviations', order: ['CQ', 'DE', 'R', 'PSE', 'TNX', 'TU', 'RPT', 'AGN', 'ES', 'FB',
+      'CUL', '73', '88', 'WX', 'NAME', 'OP', 'ANT', 'GM', 'GA', 'GE', 'DR', 'FER', 'UR',
+      'RST', 'HW', 'CPY', 'CUAGN', 'HPE', 'OM', 'YL', 'XYL', 'PWR', 'RIG'] }
+  ];
+  courseCategoryOrder.forEach(function (group) {
+    const list = group.order.map(function (id) {
+      return listsByCategory[group.key].filter(function (e) { return e.id === id; })[0];
     }).filter(Boolean);
-    const cats = {};
-    entries.forEach(function (e) { cats[e.category] = true; });
-    const stage = Object.keys(cats).length === 1 ? entries[0].category : 'mixed';
-    lessons.push({
-      id: 'l' + (index + 1),
-      index: index,
-      stage: stage,
-      stageTitle: stageTitles[stage],
-      title: 'Урок ' + (index + 1),
-      newIds: entries.map(function (e) { return e.id; }),
-      newEntries: entries
-    });
+    for (let i = 0; i < list.length; i += 4) {
+      const entries = list.slice(i, i + 4);
+      lessons.push({
+        id: 'l' + (lessons.length + 1),
+        index: lessons.length,
+        stage: group.key,
+        stageTitle: stageTitles[group.key],
+        title: 'Урок ' + (lessons.length + 1),
+        newIds: entries.map(function (e) { return group.key + ':' + e.id; }),
+        newEntries: entries
+      });
+    }
   });
 
   /* ---------------- Таблицы кодов ---------------- */
@@ -572,6 +775,11 @@
       if (!e.code) return;
       codeToEntry[e.code] = e;
     });
+  });
+  // ..--.. — это и знак «?», и процедурный IMI. В свободном тексте
+  // распознаём его как «?», иначе переданный вопрос читался бы как IMI.
+  punctuation.forEach(function (e) {
+    if (e.code === '..--..') codeToEntry[e.code] = e;
   });
 
   // Кириллический вариант распознавания: те же коды, но русские знаки
@@ -630,6 +838,7 @@
     qcodes: qcodes,
     abbreviations: abbreviations,
     scenarios: scenarios,
+    qsoTemplates: qsoTemplates,
     lessons: lessons,
     categories: categories,
     all: all,

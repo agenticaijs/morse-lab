@@ -156,7 +156,7 @@
     root.innerHTML =
       '<div class="learn-hero card">' +
       '<div><h2>Обучение с нуля</h2>' +
-      '<p>Короткие уроки по 4 новых знака. Сначала слушаем и разбираем напев, затем проверяем узнавание на слух. ' +
+      '<p>Короткие уроки по 1–4 новых знака, и в каждом — только своя категория. Сначала слушаем и разбираем напев, затем проверяем узнавание на слух. ' +
       'Стартуем с «Е» и «Т» — самых простых сигналов, постепенно добавляя буквы, цифры, знаки, сигналы, Q-коды и сокращения.</p></div>' +
       '<div class="hero-progress">' +
       '<div class="top"><span>Изучено знаков</span><span><b id="lhCount">0</b> / <span id="lhTotal">0</span></span></div>' +
@@ -302,8 +302,13 @@
     else renderIntro(el, lesson);
   }
 
+  function previousEntries(lesson) {
+    return D.lessons.slice(0, lesson.index)
+      .filter(function (l) { return l.stage === lesson.stage; })
+      .reduce(function (acc, l) { return acc.concat(l.newEntries); }, []);
+  }
+
   function lessonNote(lesson) {
-    if (lesson.stage === 'mixed') return 'Смешанный блок: на стыке разделов в урок попали знаки из соседних групп. Слушайте ритм и опирайтесь на уже знакомые рисунки.';
     if (lesson.stage === 'letters') return 'Слушайте ритм: точка — короткий сигнал, тире — длинный. Проговаривайте напев, пока не запомнится рисунок.';
     if (lesson.stage === 'digits') return 'Цифры имеют длинные структуры: от 1 до 5 тире прибавляется по одному, от 6 до 0 — наоборот, точек становится меньше.';
     if (lesson.stage === 'punctuation') return 'Знаки препинания в русской и международной традиции местами расходятся — в справочнике есть пометки.';
@@ -313,7 +318,7 @@
   }
 
   function renderIntro(el, lesson) {
-    const prev = D.lessons.slice(0, lesson.index).reduce(function (acc, l) { return acc.concat(l.newEntries); }, []);
+    const prev = previousEntries(lesson);
     const done = progress.completed[lesson.id];
     el.innerHTML =
       '<div class="lesson-head">' +
@@ -321,8 +326,8 @@
       '<span class="badge ghost">Урок ' + (lesson.index + 1) + ' из ' + D.lessons.length + '</span>' +
       (done ? '<span class="badge good">Пройден · ' + done.score + '%</span>' : '') + '</div>' +
       '<h2>Урок ' + (lesson.index + 1) + ' · ' + lesson.stageTitle + '</h2>' +
-      '<p>Новых знаков: <b>' + lesson.newEntries.length + '</b>. Знакомый материал: ' + prev.length +
-      ' — он будет повторяться вперемешку с новым.</p></div>' +
+      '<p>Новых знаков: <b>' + lesson.newEntries.length + '</b>. В этом блоке уже изучено: ' + prev.length +
+      ' — повторяются только знаки этого блока, без смешивания с соседними.</p></div>' +
       '</div>' +
       '<div class="new-symbols">' +
       lesson.newEntries.map(function (e, i) {
@@ -344,7 +349,7 @@
 
   function makeQuestions(lesson) {
     const fresh = lesson.newEntries;
-    const prev = D.lessons.slice(0, lesson.index).reduce(function (acc, l) { return acc.concat(l.newEntries); }, []);
+    const prev = previousEntries(lesson);
     const out = [];
     for (let i = 0; i < QUESTIONS_PER_LESSON; i++) {
       const usePrev = prev.length && Math.random() < 0.3;

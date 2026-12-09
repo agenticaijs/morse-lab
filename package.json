@@ -1,6 +1,6 @@
 {
   "name": "morse-lab",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Morse Lab — тренажёр приёма и передачи азбуки Морзе (латиница и кириллица)",
   "main": "main.js",
   "author": "Morse Lab",

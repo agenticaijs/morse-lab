@@ -163,6 +163,20 @@ app.whenReady().then(async function () {
       first: D.lessons[0].newEntries.map(function (e) { return e.latin || e.id; }),
       totalCourse: ids.length,
       uniqueCourse: new Set(ids).size,
+      stages: ['letters', 'digits', 'punctuation', 'prosigns', 'qcodes', 'abbreviations'].map(function (stage) {
+        const ls = D.lessons.filter(function (l) { return l.stage === stage; });
+        return {
+          stage: stage,
+          lessons: ls.length,
+          pure: ls.every(function (l) { return l.newEntries.every(function (e) { return e.category === stage; }); })
+        };
+      }),
+      prosignCourse: D.lessons.filter(function (l) { return l.stage === 'prosigns'; })
+        .reduce(function (a, l) { return a.concat(l.newEntries); }, [])
+        .filter(function (e) { return ['KA', 'VE', 'IMI', 'BK'].indexOf(e.id) !== -1; })
+        .map(function (e) { return e.id; }),
+      qsoMin: D.qsoTemplates.filter(function (t) { return t.id === 'minimum'; })[0].steps.length,
+      qsoExt: D.qsoTemplates.filter(function (t) { return t.id === 'extended'; })[0].steps.length,
       letters: D.letters.length,
       digits: D.digits.length,
       punctuation: D.punctuation.length,
@@ -201,11 +215,15 @@ app.whenReady().then(async function () {
       }
     };
   })()`);
-  check('уроков 29', data.lessons === 29, data.lessons);
-  check('ровно по 4 новых знака в уроке', data.maxNew === 4 && data.minNew === 4, { min: data.minNew, max: data.maxNew });
+  check('уроков 36, блоки не смешиваются', data.lessons === 36 && data.stages.every(function (s) { return s.pure; }), { lessons: data.lessons, stages: data.stages });
+  check('в уроке не больше 4 новых знаков', data.maxNew <= 4 && data.minNew >= 1, { min: data.minNew, max: data.maxNew });
   check('старт с E, T, A, N', data.first.join(',') === 'E,T,A,N', data.first);
-  check('в курсе нет дублей', data.totalCourse === data.uniqueCourse, data);
-  check('9 процедурных сигналов в тренажёре', data.prosigns === 9, data.prosigns);
+  check('в курсе нет дублей', data.totalCourse === data.uniqueCourse && data.totalCourse === 131, data);
+  check('13 процедурных сигналов в тренажёре', data.prosigns === 13, data.prosigns);
+  check('новые сигналы KA, VE, IMI, BK в курсе',
+    data.prosignCourse.join(',') === 'KA,VE,IMI,BK', data.prosignCourse);
+  check('25 Q-кодов в тренажёре', data.qcodes === 25, data.qcodes);
+  check('шаблоны QSO: минимальный 5 шагов, расширенный 13', data.qsoMin === 5 && data.qsoExt === 13, { min: data.qsoMin, ext: data.qsoExt });
   check('QTH передаётся по буквам', data.qthParts.join('|') === '--.-|-|....' && data.qth === '--.--....', { parts: data.qthParts, code: data.qth });
   check('SOS — слитный сигнал', data.sosParts.length === 1 && data.sosParts[0] === '...---...', data.sosParts);
   check('справочник: 16 процедурных сигналов', data.referenceProsigns === 16, data.referenceProsigns);
@@ -261,7 +279,7 @@ app.whenReady().then(async function () {
     }),
     errors: window.__morseErrors || []
   })`);
-  check('4 карточки режимов', boot.modes === 4, boot.modes);
+  check('5 карточек режимов', boot.modes === 5, boot.modes);
   check('пул по умолчанию 36 знаков (латиница + цифры)', /36/.test(boot.pool), boot.pool);
   check('режим 1 отрисован', /Приём/.test(boot.h2), boot.h2);
   check('статистика перенесена в левую панель', boot.statsInSidebar, boot.statsInSidebar);
@@ -423,6 +441,41 @@ app.whenReady().then(async function () {
   /* -------------------- 4. Режим 3: приём фразы -------------------- */
   await js(`AppCtx.setMode(3); true`);
   await wait(900);
+  const contestSync = await js(`(async function () {
+    const sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    const sel = document.querySelector('#scenarioSelect');
+    sel.value = 'contest';
+    sel.dispatchEvent(new Event('change'));
+    await sleep(350);
+    const before = AppCtx.settings.autoPlay;
+    AppCtx.settings.autoPlay = false;
+    const calls = [];
+    const orig = AppCtx.audio.playTokens;
+    AppCtx.audio.playTokens = function (tokens) {
+      calls.push(tokens.map(function (t) { return t.text; }).join(' '));
+      return Promise.resolve({ stopped: true, total: 0 });
+    };
+    document.querySelector('#revealBtn').click();
+    const target = document.querySelector('.phrase-answer-reveal .val').textContent;
+    document.querySelector('#playBtn').click();
+    await sleep(300);
+    AppCtx.audio.playTokens = orig;
+    AppCtx.settings.autoPlay = before;
+    const norm = function (s) { return String(s).toUpperCase().replace(/[^A-Z0-9]/g, ''); };
+    const targetNorm = norm(target);
+    const callNorm = norm(calls[calls.length - 1] || '');
+    return { target: target, call: calls[calls.length - 1] || '', match: !!targetNorm && callNorm.indexOf(targetNorm) === 0 };
+  })()`);
+  check('режим 3: озвучка совпадает с эталоном после «Показать ответ»',
+    contestSync.match, contestSync);
+  await js(`(function () {
+    const sel = document.querySelector('#scenarioSelect');
+    sel.value = 'call';
+    sel.dispatchEvent(new Event('change'));
+    AppCtx.getState().phraseIndex = 0;
+    return true;
+  })()`);
+  await wait(400);
   await js(`document.querySelector('#revealBtn').click(); true`);
   await wait(250);
   const phrase3 = await js(`document.querySelector('.phrase-answer-reveal .val').textContent`);
@@ -492,8 +545,74 @@ app.whenReady().then(async function () {
     counter: document.querySelector('#phraseCounter').textContent
   })`);
   check('передача фразы: принята', /ok/.test(t4.cls) && /верно/i.test(t4.text), { text: t4.text.slice(0, 160), keyedMs: keyedMs });
-  check('передача фразы: живой текст и граница слов', t4.live.replace(/\s+/g, '') === phrase4.replace(/\s+/g, '') && t4.gaps === 1, { live: t4.live, gaps: t4.gaps, phrase: phrase4 });
+  check('передача фразы: живой текст и граница слов', t4.live.replace(/\s+/g, '') === phrase4.replace(/\s+/g, '') && t4.gaps === phrase4.split(/\s+/).length - 1, { live: t4.live, gaps: t4.gaps, phrase: phrase4 });
   await shot('05-mode4-phrase.png');
+
+  /* -------------------- 5b. Режим 5: диалог QSO -------------------- */
+  const dlg = await js(`(async function () {
+    const sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    AppCtx.setMode(5);
+    await sleep(600);
+    const D = window.MORSE_DATA;
+    const st = AppCtx.getState();
+    const tpl = D.qsoTemplates.filter(function (t) { return t.id === st.dialog.templateId; })[0];
+    const initial = {
+      template: document.querySelector('#dialogTemplate') && document.querySelector('#dialogTemplate').value,
+      steps: tpl.steps.length,
+      stepIndex: st.dialog.stepIndex,
+      fields: document.querySelectorAll('[data-dialog-val]').length,
+      target: !!document.querySelector('#dialogTargetText'),
+      keyPad: !!document.querySelector('#keyPad'),
+      roleOptions: document.querySelectorAll('#dialogRole option').length,
+      repeatOnce: tpl.steps.filter(function (s) { return s.repeat === 'once'; }).length,
+      repeatOver: tpl.steps.filter(function (s) { return s.repeat === 'over'; }).length,
+      repeatEnd: tpl.steps.filter(function (s) { return s.repeat === 'end'; }).length
+    };
+    const role = document.querySelector('#dialogRole');
+    role.value = 'b';
+    role.dispatchEvent(new Event('change'));
+    await sleep(350);
+    const hidden = !!document.querySelector('#dialogCurrentBubble .dlg-hidden');
+    const d = AppCtx.getState().dialog;
+    const targetText = tpl.steps[0].text.replace(/\\{(\\w+)\\}/g, function (m, key) { return d.values[key] == null ? m : d.values[key]; });
+    const inp = document.querySelector('#dialogInput');
+    inp.value = targetText;
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+    document.querySelector('#dialogCheckRecv').click();
+    await sleep(250);
+    const recv = {
+      cls: document.querySelector('#feedback').className,
+      revealed: document.querySelector('#dialogCurrentBubble .dlg-text').textContent,
+      checked: d.checked,
+      ok: d.ok
+    };
+    document.querySelector('#dialogNext').click();
+    await sleep(250);
+    document.querySelector('#dialogNext').click();
+    await sleep(300);
+    const d2 = AppCtx.getState().dialog;
+    const learner = {
+      stepIndex: d2.stepIndex,
+      mine: tpl.steps[d2.stepIndex].from === d2.learner,
+      target: !!document.querySelector('#dialogTargetText'),
+      keyPad: !!document.querySelector('#keyPad')
+    };
+    return { initial: initial, hidden: hidden, recv: recv, learner: learner };
+  })()`);
+  check('режим 5: минимальный шаблон и порядок этапов',
+    dlg.initial.template === 'minimum' && dlg.initial.steps === 5 &&
+    dlg.initial.fields === 6 && dlg.initial.target && dlg.initial.keyPad &&
+    dlg.initial.repeatOnce === 2 && dlg.initial.repeatOver === 2 && dlg.initial.repeatEnd === 1,
+    dlg.initial);
+  check('режим 5: при приёме фраза скрыта до проверки', dlg.hidden, dlg.hidden);
+  check('режим 5: приём проверяется и раскрывает эталон',
+    /ok/.test(dlg.recv.cls) && dlg.recv.checked && dlg.recv.ok &&
+    dlg.recv.revealed.indexOf('QRL') !== -1, dlg.recv);
+  check('режим 5: на шаге передачи показан целевой текст и ключ',
+    dlg.learner.mine && dlg.learner.target && dlg.learner.keyPad, dlg.learner);
+  await shot('05b-mode5-dialog.png');
+  await js(`AppCtx.setMode(4); true`);
+  await wait(400);
 
   /* -------------------- 6. Настройки -------------------- */
   await js(`document.querySelector('[data-toggle="speed"]').click(); true`);
@@ -539,7 +658,7 @@ app.whenReady().then(async function () {
   await js(`document.querySelector('#modal [data-pick-cat="qcodes"]').click(); true`);
   await wait(150);
   const pickerQ = await js(`({ chips: document.querySelectorAll('#modal [data-pick-id]').length, count: document.querySelector('#pickCount').textContent })`);
-  check('выбор знаков: вкладка Q-кодов', pickerQ.chips === 15 && /15/.test(pickerQ.count), pickerQ);
+  check('выбор знаков: вкладка Q-кодов', pickerQ.chips === 25 && /25/.test(pickerQ.count), pickerQ);
   await js(`document.querySelector('#modal [data-act="closeModal"]').click(); true`);
   await wait(200);
 
@@ -556,9 +675,9 @@ app.whenReady().then(async function () {
     statsHidden: document.querySelector('#statsPanel').hidden,
     courseHidden: document.querySelector('.course-card').hidden
   })`);
-  check('курс: 29 уроков и 4 новые карточки', learn.lessons === 29 && learn.cards === 4, learn);
+  check('курс: 36 уроков и 4 новые карточки', learn.lessons === 36 && learn.cards === 4, learn);
   check('курс: первый урок E/T/A/N', learn.symbols[0] === 'E T A N', learn.symbols);
-  check('курс: остальные уроки закрыты', learn.locked === 28, learn.locked);
+  check('курс: остальные уроки закрыты', learn.locked === 35, learn.locked);
   check('панели: в курсе скрыта «Сессия», показана «Программа обучения»',
     learn.statsHidden && !learn.courseHidden, learn);
   await shot('05-learn.png');
@@ -621,7 +740,7 @@ app.whenReady().then(async function () {
       cards: document.querySelectorAll('.new-symbol').length
     };
   })()`);
-  check('курс: урок пунктуации открыт', punctLesson.idx === 10 && /Урок 11/.test(punctLesson.title), punctLesson);
+  check('курс: урок пунктуации открыт', punctLesson.idx === 11 && /Урок 12/.test(punctLesson.title), punctLesson);
 
   let punctDrill = null;
   for (let i = 0; i < 20; i++) {
@@ -726,7 +845,7 @@ app.whenReady().then(async function () {
     note: document.querySelector('.ref-note') && document.querySelector('.ref-note').textContent,
     hit: document.querySelector('#refContent').textContent.indexOf('QTH') !== -1
   })`, true);
-  check('справочник: поиск QTH фильтрует', refSearch.rows > 0 && refSearch.rows < 119 && refSearch.hit, refSearch);
+  check('справочник: поиск QTH фильтрует', refSearch.rows > 0 && refSearch.rows < 136 && refSearch.hit, refSearch);
 
   await ref.webContents.executeJavaScript(`(function () {
     const s = document.querySelector('#refSearch');
@@ -831,7 +950,7 @@ app.whenReady().then(async function () {
     prog.unlockAll = true;
     MorseLearn.open();
     const out = {};
-    [10, 11].forEach(function (i) {
+    [11].forEach(function (i) {
       const btn = document.querySelector('.lesson-btn[data-lesson="' + i + '"]');
       if (btn) btn.click();
       out[i] = {
@@ -845,9 +964,10 @@ app.whenReady().then(async function () {
     return out;
   })()`);
   check('курс: в кириллице точка и запятая с русскими кодами',
-    courseCyr['10'].codes[2] === '......' && courseCyr['10'].codes[3] === '.-.-.-', courseCyr['10']);
-  check('курс: в кириллице восклицание с русским кодом',
-    courseCyr['11'].labels[1] === '!' && courseCyr['11'].codes[1] === '--..--', courseCyr['11']);
+    courseCyr['11'].codes[0] === '......' && courseCyr['11'].codes[1] === '.-.-.-', courseCyr['11']);
+  check('курс: в кириллице ? и ! с русскими кодами',
+    courseCyr['11'].labels[2] === '?' && courseCyr['11'].codes[2] === '..--..' &&
+    courseCyr['11'].labels[3] === '!' && courseCyr['11'].codes[3] === '--..--', courseCyr['11']);
 
   const courseMnem = await js(`(function () {
     const D = window.MORSE_DATA;
