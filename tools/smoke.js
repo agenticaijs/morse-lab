@@ -228,6 +228,22 @@ app.whenReady().then(async function () {
   check('SOS — слитный сигнал', data.sosParts.length === 1 && data.sosParts[0] === '...---...', data.sosParts);
   check('справочник: 16 процедурных сигналов', data.referenceProsigns === 16, data.referenceProsigns);
   check('CQ в справочнике передаётся по буквам', data.cqParts.join('|') === '-.-.|--.-', data.cqParts);
+  const prosignFacts = await js(`(function () {
+    const D = window.MORSE_DATA;
+    const trainer = D.prosigns.filter(function (e) { return e.id === 'AS'; })[0];
+    const ref = D.referenceProsigns.filter(function (e) { return e.id === 'AS'; })[0];
+    const cl = D.referenceProsigns.filter(function (e) { return e.id === 'CL'; })[0];
+    return {
+      trainerAs: trainer.meaning,
+      refAs: ref.meaning,
+      clParts: D.partsOf(cl),
+      clCode: cl.code
+    };
+  })()`);
+  check('AS: по ITU пауза больше десяти минут (тренажёр и справочник)',
+    /десяти минут/.test(prosignFacts.trainerAs) && /десяти минут/.test(prosignFacts.refAs), prosignFacts);
+  check('CL в справочнике — один слитный сигнал',
+    prosignFacts.clParts.length === 1 && prosignFacts.clParts[0] === '-.-..-..', prosignFacts.clParts);
   check('мнемоника подчёркивания', data.underscoreMnem === 'ЮА / бе-ре-ГААА-ООО-ке-АААН', data.underscoreMnem);
   check('мнемоника доллара', data.dollarMnem === 'СЬ', data.dollarMnem);
   check('мнемоника амперсанда и пометка AS',
@@ -381,6 +397,40 @@ app.whenReady().then(async function () {
   })()`);
   check('очередь: «Новая сессия» перезапускает', !restarted.done && restarted.total === 1 && restarted.len === 1 && restarted.hasQ, restarted);
 
+  const focus1 = await js(`(async function () {
+    const sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    const btn = document.querySelector('#playBtn');
+    btn.focus();
+    btn.click();
+    await sleep(80);
+    const focused = document.activeElement === document.querySelector('#answerInput');
+    AppCtx.audio.stop();
+    return { focused: focused };
+  })()`);
+  check('режим 1: фокус в поле после «Слушать»', focus1.focused, focus1);
+
+  const auto1 = await js(`(async function () {
+    const sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    const before = AppCtx.settings.autoSubmitSign;
+    AppCtx.settings.autoSubmitSign = true;
+    const st = AppCtx.getState();
+    const prev = st.session.answered;
+    const id = st.question.entry.id;
+    const el = document.querySelector('#answerInput');
+    el.value = id;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    await sleep(200);
+    const out = {
+      id: id,
+      delta: st.session.answered - prev,
+      cls: document.querySelector('#feedback').className
+    };
+    AppCtx.settings.autoSubmitSign = before;
+    return out;
+  })()`);
+  check('режим 1: автопроверка ответа без Enter', auto1.delta === 1 && /ok/.test(auto1.cls), auto1);
+  await wait(1300);
+
   /* -------------------- 3. Режим 2: передача ключом -------------------- */
   await js(`(function () {
     const s = AppCtx.settings;
@@ -441,6 +491,17 @@ app.whenReady().then(async function () {
   /* -------------------- 4. Режим 3: приём фразы -------------------- */
   await js(`AppCtx.setMode(3); true`);
   await wait(900);
+  const focus3 = await js(`(async function () {
+    const sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    const btn = document.querySelector('#playBtn');
+    btn.focus();
+    btn.click();
+    await sleep(80);
+    const focused = document.activeElement === document.querySelector('#phraseInput');
+    AppCtx.audio.stop();
+    return { focused: focused };
+  })()`);
+  check('режим 3: фокус в поле после «Слушать»', focus3.focused, focus3);
   const contestSync = await js(`(async function () {
     const sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
     const sel = document.querySelector('#scenarioSelect');
@@ -502,6 +563,30 @@ app.whenReady().then(async function () {
   await wait(3900);
   const r3next = await js(`({ counter: document.querySelector('#phraseCounter').textContent, input: document.querySelector('#phraseInput').value })`);
   check('приём фразы: автопереход', /Фраза 2/.test(r3next.counter) && r3next.input === '', r3next);
+
+  const auto3 = await js(`(async function () {
+    const sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    const beforeSubmit = AppCtx.settings.autoSubmitSign;
+    const beforeNext = AppCtx.settings.autoNext;
+    AppCtx.settings.autoSubmitSign = true;
+    AppCtx.settings.autoNext = false;
+    document.querySelector('#revealBtn').click();
+    await sleep(150);
+    const target = document.querySelector('.phrase-answer-reveal .val').textContent;
+    const el = document.querySelector('#phraseInput');
+    el.value = target;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    await sleep(250);
+    const out = {
+      target: target,
+      checked: AppCtx.getState().phraseChecked,
+      cls: document.querySelector('#feedback').className
+    };
+    AppCtx.settings.autoSubmitSign = beforeSubmit;
+    AppCtx.settings.autoNext = beforeNext;
+    return out;
+  })()`);
+  check('режим 3: автопроверка при совпадении фразы', auto3.checked && /ok/.test(auto3.cls), auto3);
 
   /* -------------------- 5. Режим 4: передача фразы -------------------- */
   await js(`AppCtx.setMode(4); true`);
@@ -569,13 +654,41 @@ app.whenReady().then(async function () {
       repeatEnd: tpl.steps.filter(function (s) { return s.repeat === 'end'; }).length
     };
     const role = document.querySelector('#dialogRole');
+    AppCtx.settings.autoPlay = false;
+    AppCtx.getState().dialog.heard = false;
     role.value = 'b';
     role.dispatchEvent(new Event('change'));
-    await sleep(350);
+    await sleep(250);
     const hidden = !!document.querySelector('#dialogCurrentBubble .dlg-hidden');
     const d = AppCtx.getState().dialog;
     const targetText = tpl.steps[0].text.replace(/\\{(\\w+)\\}/g, function (m, key) { return d.values[key] == null ? m : d.values[key]; });
     const inp = document.querySelector('#dialogInput');
+    const listen0 = document.querySelector('#dialogListen');
+    const controls = {
+      label: listen0 ? listen0.textContent.trim() : '',
+      replayButton: !!document.querySelector('#dialogReplay'),
+      stopButton: !!document.querySelector('#dialogStop'),
+      focused: document.activeElement === inp,
+      rules: document.querySelector('.dlg-rules') ? document.querySelector('.dlg-rules').textContent : ''
+    };
+    if (listen0) listen0.click();
+    await sleep(250);
+    const afterFirst = {
+      label: document.querySelector('#dialogListen') ? document.querySelector('#dialogListen').textContent.trim() : '',
+      focused: document.activeElement === document.querySelector('#dialogInput')
+    };
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    const listen1 = document.querySelector('#dialogListen');
+    if (listen1) listen1.click();
+    await sleep(150);
+    const afterAgain = {
+      label: document.querySelector('#dialogListen') ? document.querySelector('#dialogListen').textContent.trim() : '',
+      focused: document.activeElement === document.querySelector('#dialogInput')
+    };
+    const stopBtn = document.querySelector('#dialogStop');
+    if (stopBtn) stopBtn.click();
+    const paused = !AppCtx.audio.isPlaying;
+    AppCtx.settings.autoPlay = true;
     inp.value = targetText;
     inp.dispatchEvent(new Event('input', { bubbles: true }));
     document.querySelector('#dialogCheckRecv').click();
@@ -591,13 +704,19 @@ app.whenReady().then(async function () {
     document.querySelector('#dialogNext').click();
     await sleep(300);
     const d2 = AppCtx.getState().dialog;
+    const noteEl = document.querySelector('#dialogCurrentBubble .dlg-note');
     const learner = {
       stepIndex: d2.stepIndex,
       mine: tpl.steps[d2.stepIndex].from === d2.learner,
       target: !!document.querySelector('#dialogTargetText'),
-      keyPad: !!document.querySelector('#keyPad')
+      keyPad: !!document.querySelector('#keyPad'),
+      note: noteEl ? noteEl.textContent : ''
     };
-    return { initial: initial, hidden: hidden, recv: recv, learner: learner };
+    return {
+      initial: initial, hidden: hidden, controls: controls,
+      afterFirst: afterFirst, afterAgain: afterAgain, paused: paused,
+      recv: recv, learner: learner
+    };
   })()`);
   check('режим 5: минимальный шаблон и порядок этапов',
     dlg.initial.template === 'minimum' && dlg.initial.steps === 5 &&
@@ -610,7 +729,51 @@ app.whenReady().then(async function () {
     dlg.recv.revealed.indexOf('QRL') !== -1, dlg.recv);
   check('режим 5: на шаге передачи показан целевой текст и ключ',
     dlg.learner.mine && dlg.learner.target && dlg.learner.keyPad, dlg.learner);
+  check('режим 5: приём — одна кнопка Слушать → Повторить и «Стоп»',
+    /Слушать/.test(dlg.controls.label) && !dlg.controls.replayButton && dlg.controls.stopButton &&
+    /Повторить/.test(dlg.afterFirst.label) && /Повторить/.test(dlg.afterAgain.label), dlg.controls);
+  check('режим 5: фокус в поле после «Слушать»/«Повторить», «Стоп» останавливает звук',
+    dlg.controls.focused && dlg.afterFirst.focused && dlg.afterAgain.focused && dlg.paused,
+    { focused: dlg.controls.focused, first: dlg.afterFirst.focused, again: dlg.afterAgain.focused, paused: dlg.paused });
+  check('режим 5: подсказка про позывные до/после DE',
+    /до DE/.test(dlg.learner.note) && /после DE/.test(dlg.learner.note) &&
+    /позывной адресата/.test(dlg.learner.note), dlg.learner.note);
   await shot('05b-mode5-dialog.png');
+
+  const live5 = await js(`(async function () {
+    const sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    AppCtx.setAlphabet('cyr');
+    AppCtx.keyer.reset();
+    AppCtx.getState().evaluated = false;
+    const tokens = AppCtx.audio._tokensForText('AS QRL');
+    const key = function (type) {
+      document.dispatchEvent(new KeyboardEvent(type, { code: 'Space', key: ' ', bubbles: true, cancelable: true }));
+    };
+    const unit = 80;
+    for (let ti = 0; ti < tokens.length; ti++) {
+      if (ti) await sleep(unit * 8);
+      const codes = tokens[ti].codes;
+      for (let ci = 0; ci < codes.length; ci++) {
+        if (ci) await sleep(unit * 3.6);
+        const code = codes[ci];
+        for (let i = 0; i < code.length; i++) {
+          if (i) await sleep(unit);
+          key('keydown');
+          await sleep(code[i] === '-' ? unit * 3 : unit);
+          key('keyup');
+        }
+      }
+    }
+    await sleep(150);
+    const live = document.querySelector('#liveCode') ? document.querySelector('#liveCode').textContent : '';
+    AppCtx.keyer.reset();
+    AppCtx.getState().evaluated = true;
+    AppCtx.setAlphabet('latin');
+    return { live: live };
+  })()`);
+  check('режим 5: ручная передача показывает латиницу даже при кириллице',
+    /AS/.test(live5.live) && /QRL/.test(live5.live), live5);
+
   await js(`AppCtx.setMode(4); true`);
   await wait(400);
 
@@ -661,6 +824,29 @@ app.whenReady().then(async function () {
   check('выбор знаков: вкладка Q-кодов', pickerQ.chips === 25 && /25/.test(pickerQ.count), pickerQ);
   await js(`document.querySelector('#modal [data-act="closeModal"]').click(); true`);
   await wait(200);
+
+  const resetInfo = await js(`(function () {
+    const btn = document.querySelector('#resetSettingsBtn');
+    if (!btn) return { found: false };
+    const before = { wpm: AppCtx.settings.wpm, mode: AppCtx.getState().mode };
+    btn.click();
+    const stored = JSON.parse(localStorage.getItem('morseLab.settings.v1') || '{}');
+    return {
+      found: true,
+      before: before,
+      wpm: AppCtx.settings.wpm,
+      storedWpm: stored.wpm,
+      letters: AppCtx.settings.categories.letters,
+      digits: AppCtx.settings.categories.digits,
+      punctuation: AppCtx.settings.categories.punctuation,
+      mode: AppCtx.getState().mode,
+      stage: document.querySelector('#stage h2') ? document.querySelector('#stage h2').textContent : ''
+    };
+  })()`);
+  check('параметры: кнопка сброса возвращает настройки по умолчанию',
+    resetInfo.found && resetInfo.before.wpm === 24 && resetInfo.wpm === 18 && resetInfo.storedWpm === 18 &&
+    resetInfo.letters && resetInfo.digits && !resetInfo.punctuation && resetInfo.mode === 4, resetInfo);
+  await wait(400);
 
   /* -------------------- 7. Обучение -------------------- */
   await js(`AppCtx.setView('learn'); true`);
@@ -860,12 +1046,21 @@ app.whenReady().then(async function () {
     rows: document.querySelectorAll('.ref-table tbody tr').length,
     play: document.querySelectorAll('.ref-table .mini-play').length,
     gaps: document.querySelectorAll('.ref-table .code i.gap').length,
+    clGaps: (function () {
+      const rows = Array.prototype.slice.call(document.querySelectorAll('.ref-table tbody tr'));
+      const row = rows.filter(function (r) {
+        const sym = r.querySelector('.sym');
+        return sym && /^CL/.test(sym.textContent.trim());
+      })[0];
+      return row ? row.querySelectorAll('.code i.gap').length : -1;
+    })(),
     rowHints: document.querySelectorAll('.ref-table .meaning em').length,
     subtitle: document.querySelector('.ref-section p').textContent,
     text: document.querySelector('.ref-table').textContent
   })`, true);
   check('справочник: вкладка prosigns', refTab.active === 'Процедурные сигналы' && refTab.rows === 16 && refTab.play === 16, refTab);
   check('справочник: CQ/DE показаны с межбуквенным промежутком', refTab.gaps >= 2, refTab.gaps);
+  check('справочник: CL показан слитно, без промежутка', refTab.clGaps === 0, refTab.clGaps);
   check('справочник: пояснение о слитной передаче только над таблицей',
     refTab.rowHints === 0 && /Составные сигналы/.test(refTab.subtitle) && /CQ, DE, K и R/.test(refTab.subtitle), refTab.subtitle);
   check('справочник: индивидуальные подсказки prosigns',

@@ -29,6 +29,7 @@
     autoPlay: true,
     hintCode: false,
     strict: false,
+    autoSubmitSign: false,
     scenarios: ['minimum', 'call', 'qso', 'close'],
     sessionGoal: 20
   };
@@ -147,7 +148,9 @@
   function clearTimers() {
     timers.forEach(function (id) { clearTimeout(id); });
     timers.clear();
-    state.evalTimer = null;
+    // Таймер автопроверки передачи живёт отдельно от timers и тоже должен
+    // отменяться, иначе он может сработать уже в другом режиме.
+    if (state.evalTimer) { clearTimeout(state.evalTimer); state.evalTimer = null; }
   }
 
   function freshSession() {
@@ -807,7 +810,7 @@
     const el = $('#liveCode');
     if (!el) return;
     const now = performance.now();
-    const decoded = keyer.decode(now);
+    const decoded = keyer.decode(now, state.mode >= 4 ? 'latin' : null);
     if (!decoded.symbols.length) {
       el.innerHTML = '<span class="live-empty">Удерживайте ПРОБЕЛ или кнопку ключа — знак появится здесь</span>';
     } else {
@@ -818,7 +821,8 @@
           html += '<span class="word-gap"></span>';
         }
         lastWord = sym.wordIndex;
-        return html + '<span class="live-char"><b>' + escapeHtml(compactLabel(sym.entry)) + '</b>' + codeHtml(sym.code, 'dim') + '</span>';
+        const label = state.mode >= 4 ? (sym.label || compactLabel(sym.entry)) : compactLabel(sym.entry);
+        return html + '<span class="live-char"><b>' + escapeHtml(label) + '</b>' + codeHtml(sym.code, 'dim') + '</span>';
       }).join('');
     }
     const meta = $('#liveMeta');
@@ -832,7 +836,7 @@
 
   function evaluateTransmit() {
     if (!keyer.marks.length) return;
-    const decoded = keyer.decode(performance.now());
+    const decoded = keyer.decode(performance.now(), state.mode >= 4 ? 'latin' : null);
     if (!decoded.symbols.length) return;
     if (state.evaluated) return;
     state.evaluated = true;
@@ -950,7 +954,7 @@
       '<div class="theory-card"><h3>Тайминг</h3><p>Точка — 1 единица, тире — 3, пауза внутри знака — 1, между знаками — 3, между словами — 7. Единица = 1200 / WPM мс. Farnsworth сохраняет скорость знаков, растягивая паузы между ними.</p></div>' +
       '<div class="theory-card"><h3>Данные</h3><p>Коды и мнемоники взяты из материалов проекта (Notes): международная и русская азбука, ITU-тайминг, процедурные сигналы, Q-коды, сокращения и практические правила радиообмена. Всё работает офлайн, прогресс хранится локально.</p></div>' +
       '</div></div>' +
-      '<div class="modal-foot"><span class="muted" style="font-size:11px;color:var(--dim)">Morse Lab v1.0.3 · Windows 11</span>' +
+      '<div class="modal-foot"><span class="muted" style="font-size:11px;color:var(--dim)">Morse Lab v1.0.4 · Windows 11</span>' +
       '<button class="btn primary small" data-act="closeModal">Понятно</button></div>'
     );
   }
@@ -1077,6 +1081,12 @@
       html += '<div class="set-row"><span class="set-label">Автозвук вопроса</span>' + switchMarkup('autoPlay', settings.autoPlay) + '</div>';
     }
     html += '<div class="set-row"><span class="set-label">Автопереход после верного</span>' + switchMarkup('autoNext', settings.autoNext) + '</div>';
+    if (state.mode === 1 || state.mode === 3) {
+      html += '<div class="set-row"><span class="set-label">Автопроверка ввода</span>' + switchMarkup('autoSubmitSign', settings.autoSubmitSign) + '</div>';
+      html += '<div class="hint-line">' + (state.mode === 1
+        ? 'Ответ из одной буквы или цифры проверяется сразу после ввода — без Enter и «Проверить».'
+        : 'Как только введённая фраза совпадёт с эталоном, ответ проверится автоматически — без Ctrl+Enter и «Проверить».') + '</div>';
+    }
     if (single) {
       html += '<div class="set-row"><span class="set-label">Показывать код знака</span>' + switchMarkup('hintCode', settings.hintCode) + '</div>';
       html += '<div class="hint-line">' + (state.mode === 2
@@ -1106,10 +1116,39 @@
     else if (phraseMode) html += scenarioGroupMarkup();
     else html += categoryGroupMarkup();
     html += miscGroupMarkup();
+    html += '<div class="btn-row" style="margin-top:14px"><button class="btn ghost small" id="resetSettingsBtn" type="button">Сбросить настройки</button></div>';
     panel.innerHTML = html;
     bindSettings();
     updateSpeedHint();
     updatePanelCounts();
+  }
+
+  function resetSettingsToDefaults() {
+    stopEverything();
+    const mode = state.mode;
+    // Меняем объект настроек на месте: на него ссылаются AppCtx.settings,
+    // модуль курса и расшифровка ручной передачи.
+    Object.keys(settings).forEach(function (key) { delete settings[key]; });
+    Object.assign(settings, clone(DEFAULT_SETTINGS));
+    saveSettings();
+    keyer.setTiming(settings.wpm, effectiveWpm());
+    paintLangSwitch();
+    state.question = null;
+    state.answered = false;
+    state.evaluated = false;
+    state.phraseIndex = 0;
+    state.phraseChecked = false;
+    state.scenarioId = null;
+    state.dialog = mode === 5 ? freshDialog() : null;
+    state.session = freshSession();
+    state.queue = null;
+    state.queueTotal = 0;
+    state.queueSig = '';
+    state.sessionDone = false;
+    renderSettings();
+    renderStage();
+    renderStats();
+    toast('Параметры сброшены по умолчанию');
   }
 
   function setRangeFill(el) {
@@ -1251,7 +1290,7 @@
       });
     }
 
-    ['autoPlay', 'autoNext', 'hintCode', 'strict'].forEach(function (key) {
+    ['autoPlay', 'autoNext', 'hintCode', 'strict', 'autoSubmitSign'].forEach(function (key) {
       const el = $('#' + key, panel);
       if (!el) return;
       el.addEventListener('change', function () {
@@ -1312,6 +1351,9 @@
         renderStage5();
       });
     });
+
+    const resetBtn = $('#resetSettingsBtn', panel);
+    if (resetBtn) resetBtn.addEventListener('click', resetSettingsToDefaults);
   }
 
   function updateStageSpeedMeta() {
@@ -1547,7 +1589,19 @@
     $('#playBtn').addEventListener('click', function () {
       audio.prime();
       playCurrent1();
+      const input = $('#answerInput');
+      if (input) input.focus();
     });
+    const answerInput = $('#answerInput');
+    if (answerInput) {
+      answerInput.addEventListener('input', function () {
+        if (!settings.autoSubmitSign || state.answered) return;
+        const entry = state.question && state.question.entry;
+        if (!entry || (entry.category !== 'letters' && entry.category !== 'digits')) return;
+        if (answerInput.value.trim().length !== 1) return;
+        checkAnswer1();
+      });
+    }
 
     newQuestion1(true);
   }
@@ -1832,6 +1886,7 @@
       values: t ? Object.assign({}, t.defaults) : {},
       checked: false,
       ok: false,
+      heard: false,
       input: '',
       finished: false
     };
@@ -1889,7 +1944,7 @@
       '<summary>Что повторять, а что — нет</summary>' +
       '<div class="dlg-rules-body">' +
       '<div><b>Повторяется в каждой передаче</b><ul>' +
-      '<li><code>[позывной корреспондента] DE [ваш позывной]</code> — идентификация в начале.</li>' +
+      '<li><code>[позывной адресата] DE [ваш позывной]</code> — идентификация в начале: до DE — кому отвечаете, после DE — от кого.</li>' +
       '<li><code>K</code> или <code>KN</code> — приглашение к ответу в конце.</li></ul></div>' +
       '<div><b>Передаётся один раз</b><ul>' +
       '<li><code>QRL?</code> и <code>CQ</code> — только до установления связи.</li>' +
@@ -1898,7 +1953,7 @@
       '<li><code>73</code> и <code>SK</code> — только в самом конце.</li></ul></div>' +
       '<div><b>Запомнить порядок</b><ol>' +
       '<li>Проверка частоты: <code>QRL?</code></li>' +
-      '<li>Вызов или ответ: <code>CQ … K</code> / <code>[его] DE [ваш] KN</code></li>' +
+      '<li>Вызов или ответ: <code>CQ … K</code> / <code>[позывной адресата] DE [ваш позывной] KN</code></li>' +
       '<li>Установление связи: приветствие и <code>UR RST</code></li>' +
       '<li>Основные сведения: <code>NAME</code>, <code>QTH</code></li>' +
       '<li>Проверка приёма: <code>HW CPY?</code></li>' +
@@ -1973,8 +2028,8 @@
         '</div>';
     } else {
       html += '<p class="dlg-instruction">Слушайте корреспондента и запишите услышанное. Проверка не учитывает регистр и знаки препинания — как в реальном эфире.</p>' +
-        '<div class="btn-row"><button class="btn small" id="dialogListen">▶ Слушать</button>' +
-        '<button class="btn ghost small" id="dialogReplay">↻ Повторить</button></div>' +
+        '<div class="btn-row"><button class="btn small" id="dialogListen">' + (d.heard ? '↻ Повторить' : '▶ Слушать') + '</button>' +
+        '<button class="btn ghost small" id="dialogStop">■ Стоп</button></div>' +
         '<textarea id="dialogInput" class="phrase-input" spellcheck="false" placeholder="Запишите услышанную фразу…"></textarea>' +
         '<div class="btn-row"><button class="btn primary small" id="dialogCheckRecv">Проверить приём</button></div>';
     }
@@ -2117,9 +2172,19 @@
     });
 
     const listen = $('#dialogListen');
-    if (listen) listen.addEventListener('click', function () { audio.prime(); playDialogCurrent(); });
-    const replay = $('#dialogReplay');
-    if (replay) replay.addEventListener('click', function () { audio.prime(); playDialogCurrent(); });
+    if (listen) listen.addEventListener('click', function () {
+      clearTimers();
+      audio.prime();
+      playDialogCurrent();
+      const input = $('#dialogInput');
+      if (input) input.focus();
+    });
+    const stop = $('#dialogStop');
+    if (stop) stop.addEventListener('click', function () {
+      clearTimers();
+      audio.stop();
+      setPlaying(false);
+    });
 
     const current = d.stepIndex < t.steps.length ? t.steps[d.stepIndex] : null;
     if (current && dialogIsLearner(current)) {
@@ -2217,6 +2282,11 @@
     const step = t.steps[d.stepIndex];
     if (!step) return;
     audio.prime();
+    if (!dialogIsLearner(step)) {
+      d.heard = true;
+      const btn = $('#dialogListen');
+      if (btn) btn.textContent = '↻ Повторить';
+    }
     audio.playTextRepeated(dialogStepText(step), audioSettings(), settings.repeats);
   }
 
@@ -2310,6 +2380,7 @@
     d.stepIndex++;
     d.checked = false;
     d.ok = false;
+    d.heard = false;
     d.input = '';
     d.finished = false;
     state.evaluated = false;
@@ -2391,8 +2462,8 @@
       renderStage3();
     });
 
-    $('#playBtn').addEventListener('click', function () { audio.prime(); playPhrase3(); });
-    $('#playAgain').addEventListener('click', function () { audio.prime(); playPhrase3(); });
+    $('#playBtn').addEventListener('click', function () { audio.prime(); playPhrase3(); const input = $('#phraseInput'); if (input) input.focus(); });
+    $('#playAgain').addEventListener('click', function () { audio.prime(); playPhrase3(); const input = $('#phraseInput'); if (input) input.focus(); });
     $('#checkPhrase').addEventListener('click', checkPhrase3);
     $('#nextPhrase').addEventListener('click', nextPhrase3);
     $('#revealBtn').addEventListener('click', revealPhrase3);
@@ -2401,6 +2472,15 @@
         e.preventDefault();
         checkPhrase3();
       }
+    });
+    $('#phraseInput').addEventListener('input', function () {
+      if (!settings.autoSubmitSign || state.phraseChecked) return;
+      const phrase = currentPhrase3();
+      if (!phrase) return;
+      const target = normalizePhrase(phrase.text).replace(/\s+/g, '');
+      const value = normalizePhrase($('#phraseInput').value).replace(/\s+/g, '');
+      if (!target || value !== target) return;
+      checkPhrase3();
     });
 
     updatePhrase3();

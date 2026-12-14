@@ -103,12 +103,15 @@
     }
 
     /* Полная расшифровка нажатий на текущий момент */
-    decode(now) {
+    decode(now, alphabetOverride) {
       now = now == null ? performance.now() : now;
       const t = this.timing();
       const unit = this.estimateUnit();
       const data = window.MORSE_DATA;
-      const alphabet = currentAlphabet();
+      // Фразы радиообмена записаны латиницей: в режимах фраз расшифровка
+      // принудительно латинская, иначе русская пунктуация перекрывает
+      // процедурные сигналы (например, «&» вместо AS).
+      const alphabet = alphabetOverride || currentAlphabet();
       const result = { symbols: [], text: '', words: [], unit: unit, wpm: unit ? 1200 / unit : 0, marks: this.marks.slice() };
       if (!this.marks.length) return result;
 
