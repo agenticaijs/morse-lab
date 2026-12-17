@@ -1594,9 +1594,23 @@
     });
     const answerInput = $('#answerInput');
     if (answerInput) {
-      answerInput.addEventListener('input', function () {
-        if (!settings.autoSubmitSign || state.answered) return;
+      // В тренировке букв и цифр в поле всегда остаётся только один знак:
+      // новая буква или цифра заменяет предыдущую, а не дописывается к ней.
+      answerInput.addEventListener('keydown', function (e) {
+        if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
         const entry = state.question && state.question.entry;
+        if (!entry || (entry.category !== 'letters' && entry.category !== 'digits')) return;
+        if (typeof e.key === 'string' && e.key.length === 1 && /[\p{L}\p{N}]/u.test(e.key)) {
+          answerInput.value = '';
+        }
+      });
+      answerInput.addEventListener('input', function () {
+        const entry = state.question && state.question.entry;
+        if (entry && (entry.category === 'letters' || entry.category === 'digits')) {
+          const val = answerInput.value.trim();
+          if (val.length > 1) answerInput.value = val.slice(-1);
+        }
+        if (!settings.autoSubmitSign || state.answered) return;
         if (!entry || (entry.category !== 'letters' && entry.category !== 'digits')) return;
         if (answerInput.value.trim().length !== 1) return;
         checkAnswer1();

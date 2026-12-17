@@ -409,6 +409,24 @@ app.whenReady().then(async function () {
   })()`);
   check('режим 1: фокус в поле после «Слушать»', focus1.focused, focus1);
 
+  const clear1 = await js(`(function () {
+    const el = document.querySelector('#answerInput');
+    el.value = 'E';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'T', bubbles: true }));
+    const clearedOnKey = el.value;
+    el.value += 'T';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    const afterTyping = el.value;
+    el.value = 'ET';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    const afterMulti = el.value;
+    el.value = '';
+    return { clearedOnKey: clearedOnKey, afterTyping: afterTyping, afterMulti: afterMulti };
+  })()`);
+  check('режим 1: новая буква/цифра заменяет предыдущую в поле',
+    clear1.clearedOnKey === '' && clear1.afterTyping === 'T' && clear1.afterMulti === 'T', clear1);
+
   const auto1 = await js(`(async function () {
     const sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
     const before = AppCtx.settings.autoSubmitSign;
